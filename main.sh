@@ -259,6 +259,7 @@ menu_sys_mgmt() {
         print_sub_menu_item "17" "GNOME 桌面壁纸自动切换"
         print_sub_menu_item "18" "Python 虚拟环境部署"
         print_sub_menu_item "19" "更换系统软件源镜像 (root 直装版)"
+        print_sub_menu_item "20" "禁用 nouveau & 安装编译依赖 (NVIDIA 前置)"
         draw_footer
 
         read -ep "请输入序号: " choice
@@ -282,6 +283,7 @@ menu_sys_mgmt() {
             17) run_script "Linux_auto_scripts/Shell_Scripts_Correlation" "gnome_change_wallpaper.sh" "sh" ;;
             18) run_script "Linux_auto_scripts/Shell_Scripts_Correlation" "py_virtual_env_dep.sh" "sh" ;;
             19) run_script "Linux_auto_scripts/Shell_Scripts_Correlation" "root_change_source_mirror.sh" "sudo" ;;
+            20) run_script "Linux_auto_scripts/Shell_Scripts_Correlation" "disable_nouveau.sh" "sudo" ;;
             [bB]|0) return ;;
             [qQ]) safe_exit ;;
             *) ;;
