@@ -59,7 +59,8 @@ elif [ "$sys_release" == "22.04" ]; then
     echo "当前 $sys_id 版本为：$sys_release，支持安装 ROS2 humble 版本(请注意ROS1和ROS2区别)"
     ros2version="humble"
 elif [ "$sys_release" == "24.04" ]; then
-    echo "当前 $sys_id 版本为：$sys_release，支持安装 ROS2 noetic 版本(请注意ROS1和ROS2区别)"
+    echo "当前 $sys_id 版本为：$sys_release，支持安装 ROS2 jazzy 版本(请注意ROS1和ROS2区别)"
+    ros2version="jazzy"
 
 fi
 
@@ -72,8 +73,50 @@ home_dir=$(echo "$sys_home_dir" | tail -n $home_dir_count)
 
 
 # 3.ROS 环境初始化 4.安装 ROS
+# 选择 ROS 安装版本(桌面全功能版 / 基础版)
+function select_ros_edition(){
+    ros_type=$1
+    if [ "$ros_type" == "ROS1" ]; then
+        desktop_pkg="desktop-full"
+    else
+        desktop_pkg="desktop"
+    fi
+
+    echo -e "————————————————————————————————————————————————————
+  \033[1m       请选择 $ros_type 安装版本\033[0m
+————————————————————————————————————————————————————
+1. ◎ 桌面全功能版本 (ros-<发行版>-$desktop_pkg，包含 RViz、Gazebo 等图形化工具，适合有桌面的环境)
+2. ◎ 基础版本 (ros-<发行版>-ros-base，仅包含 ROS 核心库，无图形化工具，适合服务器/无桌面环境)
+————————————————————————————————————————————————————"
+    while true; do
+        read -ep "请输入序号并回车：" edition_num
+        case "$edition_num" in
+            [1] ) ros_edition="$desktop_pkg"; break ;;
+            [2] ) ros_edition="ros-base"; break ;;
+            * ) echo "无效选项，请重新输入." ;;
+        esac
+    done
+    echo "已选择 ROS 安装版本：$ros_edition"
+}
+
+# 确保 Ubuntu universe 源已启用(ROS 安装依赖部分 universe 软件包)
+function ensure_universe_repo(){
+    if ! grep -rq "universe" /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null; then
+        echo "检测到系统未启用 universe 源，正在启用..."
+        sudo apt install -y software-properties-common
+        sudo add-apt-repository -y universe
+        if [ $? -eq 0 ]; then
+            echo "universe 源启用成功."
+        else
+            echo "universe 源启用失败，请手动检查！！！" && exit 1
+        fi
+    fi
+}
+
 function ros1_install(){
     echo "ROS1安装中..."
+    select_ros_edition "ROS1"
+    ensure_universe_repo
     gpg --keyserver 'hkp://keyserver.ubuntu.com:80' --recv-key C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654
     gpg --export C1CF6E31E6BADE8868B172B4F42ED6FBAB17C654 | sudo tee /usr/share/keyrings/ros.gpg > /dev/null
     sudo sh -c 'echo "deb [signed-by=/usr/share/keyrings/ros.gpg] https://mirror.nju.edu.cn/ros/ubuntu $(lsb_release -sc) main" > /etc/apt/sources.list.d/ros-latest.list'
@@ -81,7 +124,7 @@ function ros1_install(){
     sudo apt update
     if [ ! -d "/opt/ros/$rosversion" ]; then
         echo "Not found /opt/ros/$rosversion"
-        sudo apt install -y ros-$rosversion-desktop-full
+        sudo apt install -y ros-$rosversion-$ros_edition
 
         if [ $? -eq 0 ]; then echo "ROS安装完成."; else echo "ROS 安装过程出现问题，请手动检查！！！" && exit 1; fi
         echo "ROS 环境需要加入 bashrc."
@@ -101,6 +144,8 @@ function ros2_install(){
     ros2version=$1
     echo "ROS2版本：$ros2version"
     echo "ROS2安装中..."
+    select_ros_edition "ROS2"
+    ensure_universe_repo
     sudo cp $init_script_dir/Ros_Correlation/Ros2_GPG_key/ros.key /usr/share/keyrings/ros-archive-keyring.gpg
     if [ $? -eq 0 ];then
         echo "添加 ROS 2 GPG 密钥成功"
@@ -113,7 +158,7 @@ function ros2_install(){
     if [ $? -eq 0 ]; then echo "sudo apt update."; else echo "添加 ROS 2 GPG 密钥失败，请手动检查！！！" && exit 1; fi
     if [ ! -d "/opt/ros/$ros2version" ]; then
         echo "Not found /opt/ros/$ros2version"
-        sudo apt install -y ros-$ros2version-desktop-full
+        sudo apt install -y ros-$ros2version-$ros_edition
         sudo apt install -y ros-dev-tools
 
         if [ $? -eq 0 ]; then echo "ROS安装完成."; else echo "ROS 安装过程出现问题，请手动检查！！！" && exit 1; fi
@@ -135,28 +180,34 @@ function one_install(){
     ROS_VERSION=$1
     if [ "$ROS_VERSION" == "ROS1" ] && [ $(echo "$sys_release <= 20.04" | bc) -eq 1 ]; then
         ros1_install
+        installed_ros_version=$rosversion
     elif [ "$ROS_VERSION" == "ROS2" ] && [ $(echo "$sys_release >= 20.04" | bc) -eq 1 ]; then
         ros2_install $ros2version
+        installed_ros_version=$ros2version
     else
         echo "参数错误."
         exit 1
     fi
 
     echo "一键自动安装ROS完成！"
-    echo "当前系统架构为：$sys_machine，系统版本为：$sys_version，版本代号为：$sys_codename，安装的ROS版本：$rosversion"
+    echo "当前系统架构为：$sys_machine，系统版本为：$sys_version，版本代号为：$sys_codename，安装的ROS版本：$installed_ros_version ($ros_edition)"
     echo "请重启终端，以生效."
     sudo rm -rf $sys_user_dir/.ros
 }
 
 function install_manually(){
 echo "手动安装ROS"
+if [ -z "$ros2version" ]; then
+    echo "当前系统 $sys_version 暂不支持安装 ROS2，退出."
+    exit 1
+fi
 echo "
-1. ◎ 安装ROS2 Foxy 版本
+1. ◎ 安装ROS2 $ros2version 版本
 q. ◎ 退出安装"
 sleep 0.1
 read -ep  "请输入序号并回车：" num
 case "$num" in
-[1] ) (ros2_install "foxy");;
+[1] ) (ros2_install "$ros2version");;
 [q] ) (exit);;
 *) (clear; start_install);;
 esac
