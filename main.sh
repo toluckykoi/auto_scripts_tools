@@ -168,6 +168,8 @@ run_script() {
     local dir="$1"
     local script="$2"
     local type="${3:-sh}"
+    # 其余参数原样透传给目标脚本
+    shift $(( $# < 3 ? $# : 3 ))
 
     clear
     box_top
@@ -189,9 +191,9 @@ run_script() {
     cd "$ROOT_PPATH/$dir"
 
     case "$type" in
-        sudo) sudo bash "$script" ;;
-        py)   python3 "$script" ;;
-        *)    bash "$script" ;;
+        sudo) sudo bash "$script" "$@" ;;
+        py)   python3 "$script" "$@" ;;
+        *)    bash "$script" "$@" ;;
     esac
 
     local exit_code=$?
@@ -206,6 +208,36 @@ run_script() {
     fi
     press_any_key
     return 0
+}
+
+# 启动系统初始化脚本(可选择是否自定义用户名/密码,不自定义则使用脚本内置默认值)
+run_linux_init_script() {
+    clear
+    box_top
+    box_line "${BOLD}${PURPLE}=> 系统初始化参数设置${NC}"
+    box_bottom
+    echo ""
+    echo -e "默认用户名: ${GREEN}toluckykoi${NC} (默认密码为脚本内置密码)"
+    read -ep "是否自定义初始化用户名/密码? [y/N]: " custom_choice
+    case "$custom_choice" in
+        [yY]|[yY][eE][sS])
+            local init_user="" init_pass=""
+            while [ -z "$init_user" ]; do
+                read -ep "请输入初始化用户名: " init_user
+                [ -z "$init_user" ] && echo -e "${YELLOW}用户名不能为空，请重新输入。${NC}"
+            done
+            read -rsp "请输入初始化密码 (直接回车使用默认密码): " init_pass
+            echo ""
+            if [ -n "$init_pass" ]; then
+                run_script "Linux_auto_scripts/System_Init_Scripts" "linux_init_script.sh" "sudo" "$init_user" "$init_pass"
+            else
+                run_script "Linux_auto_scripts/System_Init_Scripts" "linux_init_script.sh" "sudo" "$init_user"
+            fi
+            ;;
+        *)
+            run_script "Linux_auto_scripts/System_Init_Scripts" "linux_init_script.sh" "sudo"
+            ;;
+    esac
 }
 
 # ═══════════════════════════════════════════════════════════════
@@ -264,7 +296,7 @@ menu_sys_mgmt() {
 
         read -ep "请输入序号: " choice
         case "$choice" in
-            1)  run_script "Linux_auto_scripts/System_Init_Scripts" "linux_init_script.sh" "sudo" ;;
+            1)  run_linux_init_script ;;
             2)  run_script "Linux_auto_scripts/Shell_Scripts_Correlation" "swap_set.sh" "sudo" ;;
             3)  run_script "Linux_auto_scripts/Shell_Scripts_Correlation" "auto_mount_disk.sh" "sudo" ;;
             4)  run_script "Linux_auto_scripts/Shell_Scripts_Correlation" "change_hostname.sh" "sudo" ;;
@@ -373,7 +405,7 @@ menu_docker() {
 menu_ros() {
     while true; do
         draw_section_header "[5] ROS 管理专栏"
-        print_sub_menu_item "1"  "一键安装 ROS (Kinetic/Melodic/Noetic/Foxy/Galactic/Humble)"
+        print_sub_menu_item "1"  "一键安装 ROS (Kinetic/Melodic/Noetic/Foxy/Galactic/Humble/Jazzy)"
         print_sub_menu_item "2"  "rosdep 初始化 (USTC 镜像加速)"
         print_sub_menu_item "3"  "修复 ROS APT 源 (NJU/Tsinghua/USTC)"
         print_sub_menu_item "4"  "安装 ROS 常用依赖包"
@@ -423,7 +455,7 @@ menu_server() {
             2) run_script "Mysql" "mysql8.0_install.sh" "sh" ;;
             3) run_script "Envs_install/system_env_install" "ubuntu18_common.sh" "sh" ;;
             4) run_script "Linux_auto_scripts/System_Init_Scripts" "setup_hexo.sh" "sh" ;;
-            5) run_script "Linux_auto_scripts/System_Init_Scripts" "linux_init_script.sh" "sudo" ;;
+            5) run_linux_init_script ;;
             [bB]|0) return ;;
             [qQ]) safe_exit ;;
             *) ;;
