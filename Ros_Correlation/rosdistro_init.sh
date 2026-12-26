@@ -10,6 +10,24 @@
 
 # 更换：
 # 手动模拟 rosdep init
+
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
 sudo mkdir -p /etc/ros/rosdep/sources.list.d/
 sudo cp ./Ros_Distro/20-default.list /etc/ros/rosdep/sources.list.d/
 
@@ -25,4 +43,4 @@ echo "# ROS Distro" >> ~/.bashrc
 echo 'export ROSDISTRO_INDEX_URL=https://mirrors.ustc.edu.cn/rosdistro/index-v4.yaml' >> ~/.bashrc
 echo '' >> ~/.bashrc
 
-echo "rosdep init done!"
+echo "$(t "rosdep 初始化完成！" "rosdep init done!")"

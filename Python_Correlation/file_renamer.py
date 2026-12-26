@@ -14,12 +14,20 @@ import argparse
 import sys
 from typing import List, Optional
 
+import os as _os
+import sys as _sys
+_p = _os.path.dirname(_os.path.abspath(__file__))
+while _p != _os.path.dirname(_p) and not _os.path.isdir(_os.path.join(_p, 'Common_Lib')):
+    _p = _os.path.dirname(_p)
+_sys.path.insert(0, _os.path.join(_p, 'Common_Lib'))
+from i18n import t
+
 
 class FileRenamer:
     """文件批量重命名工具"""
     def __init__(self, path: str):
         if not os.path.exists(path):
-            raise FileNotFoundError(f"路径不存在: {path}")
+            raise FileNotFoundError(t(f"路径不存在: {path}", f"Path does not exist: {path}"))
         self.path = os.path.abspath(path)
         self.files = os.listdir(self.path)
 
@@ -59,34 +67,34 @@ class FileRenamer:
                     new_name = f"{prefix}_{ext[1:]}_{counter:03d}{ext}"
                 elif mode == "custom":
                     if not custom_format:
-                        raise ValueError("自定义模式需要提供custom_format参数")
+                        raise ValueError(t("自定义模式需要提供custom_format参数", "Custom mode requires the custom_format parameter"))
                     new_name = custom_format.format(num=counter, ext=ext)
                 else:
-                    raise ValueError(f"不支持的命名模式: {mode}")
+                    raise ValueError(t(f"不支持的命名模式: {mode}", f"Unsupported naming mode: {mode}"))
 
                 new_path = os.path.join(self.path, new_name)
                 
                 # 处理文件名冲突
                 if os.path.exists(new_path):
-                    raise FileExistsError(f"文件名冲突: {new_path}")
+                    raise FileExistsError(t(f"文件名冲突: {new_path}", f"File name conflict: {new_path}"))
 
                 # 执行重命名
                 if not dry_run:
                     os.rename(old_path, new_path)
-                print(f"[{'模拟' if dry_run else '实际'}] 重命名: {filename} -> {new_name}")
+                print(t(f"[{'模拟' if dry_run else '实际'}] 重命名: {filename} -> {new_name}", f"[{'Simulated' if dry_run else 'Actual'}] Rename: {filename} -> {new_name}"))
                 counter += 1
 
 def main():
     # 命令行参数解析
-    parser = argparse.ArgumentParser(description="文件批量重命名工具")
-    parser.add_argument("path", help="目标文件夹路径")
-    parser.add_argument("-p", "--prefix", default="file", help="文件名前缀")
+    parser = argparse.ArgumentParser(description=t("文件批量重命名工具", "Batch File Renaming Tool"))
+    parser.add_argument("path", help=t("目标文件夹路径", "Target folder path"))
+    parser.add_argument("-p", "--prefix", default="file", help=t("文件名前缀", "File name prefix"))
     parser.add_argument("-m", "--mode", choices=["numeric", "type", "custom"], default="numeric",
-                        help="命名模式: numeric(数字序号), type(包含类型), custom(自定义格式)")
-    parser.add_argument("-s", "--start", type=int, default=1, help="起始序号")
-    parser.add_argument("-f", "--format", help="自定义格式字符串 (示例: '剧集_{num:03d}{ext}')")
-    parser.add_argument("-sf", "--specific-files", nargs="+", help="指定要处理的文件列表")
-    parser.add_argument("-d", "--dry-run", action="store_true", help="试运行模式")
+                        help=t("命名模式: numeric(数字序号), type(包含类型), custom(自定义格式)", "Naming mode: numeric (sequential number), type (include type), custom (custom format)"))
+    parser.add_argument("-s", "--start", type=int, default=1, help=t("起始序号", "Starting number"))
+    parser.add_argument("-f", "--format", help=t("自定义格式字符串 (示例: '剧集_{num:03d}{ext}')", "Custom format string (example: 'episode_{num:03d}{ext}')"))
+    parser.add_argument("-sf", "--specific-files", nargs="+", help=t("指定要处理的文件列表", "List of specific files to process"))
+    parser.add_argument("-d", "--dry-run", action="store_true", help=t("试运行模式", "Dry-run mode"))
     args = parser.parse_args()
 
     try:
@@ -100,7 +108,7 @@ def main():
             dry_run=args.dry_run
         )
     except Exception as e:
-        print(f"错误发生: {str(e)}")
+        print(t(f"错误发生: {str(e)}", f"Error: {str(e)}"))
         sys.exit(1)
 
 

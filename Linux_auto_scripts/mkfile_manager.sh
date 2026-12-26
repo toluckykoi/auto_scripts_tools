@@ -6,23 +6,36 @@
 # @Update time :
 # @Description : 用于管理 auto_scripts_tools 文件的程序
 
+# 加载公共多语言支持库 Common_Lib/i18n.sh
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
+
 
 usage() {
     cat <<EOF
-用法：
-  $(basename "$0") [选项] <文件名>
+$(t "用法：" "Usage:")
+  $(basename "$0") $(t "[选项] <文件名>" "[options] <filename>")
 
-选项：
-  -c <文件名>    创建新文件并写入文件头(支持 .sh / .py)
-  -u <文件名>    更新文件头中的 @Update time 为当前时间
-  -d <描述>      创建时附加 @Description 内容(配合 -c 使用)
-  -h             显示帮助信息
+$(t "选项：" "Options:")
+  $(t "-c <文件名>    创建新文件并写入文件头(支持 .sh / .py)" "-c <filename>  Create a new file with a header (.sh / .py)")
+  $(t "-u <文件名>    更新文件头中的 @Update time 为当前时间" "-u <filename>  Update the @Update time field in the file header to now")
+  $(t "-d <描述>      创建时附加 @Description 内容(配合 -c 使用)" "-d <desc>      Attach @Description when creating (use with -c)")
+  $(t "-h             显示帮助信息" "-h             Show help")
 
-示例：
-  $(basename "$0") -c hello.sh                 # 创建 shell 脚本
-  $(basename "$0") -c hello.py                 # 创建 python 脚本
-  $(basename "$0") -c hello.py -d "主程序"      # 创建时附加描述
-  $(basename "$0") -u hello.py                 # 更新 Update time
+$(t "示例：" "Examples:")
+  $(basename "$0") -c hello.sh                 # $(t "创建 shell 脚本" "create a shell script")
+  $(basename "$0") -c hello.py                 # $(t "创建 python 脚本" "create a python script")
+  $(basename "$0") -c hello.py -d "主程序"      # $(t "创建时附加描述" "create with description")
+  $(basename "$0") -u hello.py                 # $(t "更新 Update time" "update Update time")
 EOF
     exit 0
 }
@@ -69,22 +82,22 @@ create_file() {
 
     # 文件已存在则询问是否覆盖
     if [[ -e "$file" ]]; then
-        read -r -p "文件 '$file' 已存在，是否覆盖？[y/N] " confirm
-        [[ "$confirm" =~ ^[Yy]$ ]] || { echo "已取消。"; exit 0; }
+        read -r -p "$(t "文件 '$file' 已存在，是否覆盖？[y/N] " "File '$file' already exists, overwrite? [y/N] ")" confirm
+        [[ "$confirm" =~ ^[Yy]$ ]] || { echo "$(t "已取消。" "Cancelled.")"; exit 0; }
     fi
 
     case "$ext" in
         sh)
             write_sh_header "$file" "$desc"
             chmod +x "$file"
-            echo "已创建 Shell 脚本：$file"
+            echo "$(t "已创建 Shell 脚本：$file" "Shell script created: $file")"
             ;;
         py)
             write_py_header "$file" "$desc"
-            echo "已创建 Python 脚本：$file"
+            echo "$(t "已创建 Python 脚本：$file" "Python script created: $file")"
             ;;
         *)
-            echo "不支持的文件类型：.$ext(仅支持 .sh / .py)"
+            echo "$(t "不支持的文件类型：.$ext(仅支持 .sh / .py)" "Unsupported file type: .$ext (only .sh / .py are supported)")"
             exit 1
             ;;
     esac
@@ -94,13 +107,13 @@ update_time() {
     local file="$1"
 
     if [[ ! -f "$file" ]]; then
-        echo "文件不存在：$file"
+        echo "$(t "文件不存在：$file" "File not found: $file")"
         exit 1
     fi
 
     # 判断是否含有 @Update time 字段
     if ! grep -q "@Update time" "$file"; then
-        echo "文件中未找到 '@Update time' 字段：$file"
+        echo "$(t "文件中未找到 '@Update time' 字段：$file" "'@Update time' field not found in file: $file")"
         exit 1
     fi
 
@@ -116,7 +129,7 @@ update_time() {
         sed -i '' "s|# @Update time :.*|# @Update time : ${timestamp}|" "$file"
     fi
 
-    echo "已更新 @Update time → ${timestamp}(文件：$file)"
+    echo "$(t "已更新 @Update time → ${timestamp}(文件：$file)" "Updated @Update time → ${timestamp} (file: $file)")"
 }
 
 ACTION=""
@@ -142,11 +155,11 @@ while getopts ":c:u:d:h" opt; do
             usage
             ;;
         :)
-            echo "选项 -${OPTARG} 需要参数"
+            echo "$(t "选项 -${OPTARG} 需要参数" "Option -${OPTARG} requires an argument")"
             exit 1
             ;;
         \?)
-            echo "未知选项：-${OPTARG}"
+            echo "$(t "未知选项：-${OPTARG}" "Unknown option: -${OPTARG}")"
             usage
             ;;
     esac
@@ -160,7 +173,7 @@ case "$ACTION" in
         update_time "$TARGET"
         ;;
     *)
-        echo "请指定操作：-c(创建)或 -u(更新)"
+        echo "$(t "请指定操作：-c(创建)或 -u(更新)" "Please specify an action: -c (create) or -u (update)")"
         usage
         ;;
 esac

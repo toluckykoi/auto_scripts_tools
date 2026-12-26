@@ -5,6 +5,19 @@
 # @Update time : 2026-11-08
 # @Description : GO 程序安装脚本 - 使用官方二进制包安装（Windows 版，对应 Linux 下 go_install.sh）
 
+# 加载公共多语言支持库 Common_Lib/i18n.ps1
+$__i18nDir = $PSScriptRoot
+while ($__i18nDir -and -not (Test-Path (Join-Path $__i18nDir "Common_Lib\i18n.ps1"))) {
+    $__i18nDir = Split-Path $__i18nDir -Parent
+}
+if (-not $__i18nDir) {
+    Write-Host "[X] 找不到公共库 Common_Lib/i18n.ps1，请确认仓库文件完整。" -ForegroundColor Red
+    exit 1
+}
+. (Join-Path $__i18nDir "Common_Lib\i18n.ps1")
+Remove-Variable __i18nDir -ErrorAction SilentlyContinue
+
+
 <#
 .SYNOPSIS
     在 Windows 上使用官方二进制包安装 Go 语言
@@ -104,7 +117,7 @@ function Write-Err     { Write-Host "[ERROR]   $args" -ForegroundColor Red }
 # ============================================================
 function Show-Help {
     $name = Split-Path -Leaf $PSCommandPath
-    Write-Host @"
+    $zhText = @"
 用法: .\$name [-Version <版本号>] [选项]
 
 选项:
@@ -130,6 +143,33 @@ function Show-Help {
     - 不设置 GOPATH (Go 1.11+ 使用模块模式，无需 GOPATH，默认 %USERPROFILE%\go)
     - 工作空间仅创建 %USERPROFILE%\go\bin 目录用于存放编译产物
 "@
+    $enText = @"
+Usage: .\$name [-Version <version>] [options]
+
+Options:
+    -Version <ver>         Go version to install (default: latest stable)
+    -InstallDir <path>     Installation directory (default: %ProgramFiles%\Go)
+    -UserScope             Install for current user (no admin; user env vars only)
+    -NoProxy               Do not configure GOPROXY (default: goproxy.cn for China mainland)
+    -Workspace             Create Go workspace directory %USERPROFILE%\go\bin (default: no)
+    -NoWorkspace           Explicitly disable workspace creation
+    -DryRun                Preview actions without executing them
+    -Help                  Show this help message
+
+Examples:
+    .\$name                               # Install latest stable automatically (no workspace)
+    .\$name -Version 1.22.5               # Install a specific version
+    .\$name -Workspace                    # Install and create workspace
+    .\$name -NoProxy                      # Do not configure proxy
+    .\$name -UserScope                    # Install as non-admin user
+    .\$name -DryRun                       # Preview installation steps
+
+Notes:
+    - Only $GoRoot\bin and %USERPROFILE%\go\bin are added to PATH
+    - GOPATH is not set (Go 1.11+ uses module mode; default %USERPROFILE%\go)
+    - Workspace only creates %USERPROFILE%\go\bin for build outputs
+"@
+    Write-Host (T $zhText $enText)
 }
 
 # ============================================================
@@ -149,13 +189,13 @@ function Get-GoArch {
         'AMD64' { return 'amd64' }
         'ARM64' { return 'arm64' }
         'x86'   { return '386' }
-        default { throw "不支持的架构: $arch" }
+        default { throw (T "不支持的架构: $arch" "Unsupported architecture: $arch") }
     }
 }
 
 # 获取官方最新稳定版版本号
 function Get-LatestGoVersion {
-    Write-Info "正在查询 Go 官方最新稳定版..."
+    Write-Info (T "正在查询 Go 官方最新稳定版..." "Querying the latest official Go stable release...")
     # 官方来源：https://go.dev/VERSION?m=text  返回类似: go1.24.2
     $latestUrl = 'https://go.dev/VERSION?m=text'
     try {
@@ -166,29 +206,29 @@ function Get-LatestGoVersion {
             # 官方直接返回最新版本号字符串，去掉前导 go
             $latest = ($response.Content -split "`n")[0].Trim() -replace '^go', ''
             if ($latest -match '^\d+\.\d+(\.\d+)?$') {
-                Write-Success "获取到最新稳定版: go$latest"
+                Write-Success (T "获取到最新稳定版: go$latest" "Latest stable release: go$latest")
                 return $latest
             }
-            Write-Warn "解析最新版本失败: '$latest'，使用兜底版本"
+            Write-Warn (T "解析最新版本失败: '$latest'，使用兜底版本" "Failed to parse latest version: '$latest'; using fallback version")
         }
     } catch {
-        Write-Warn "查询官方最新版本失败: $($_.Exception.Message)"
+        Write-Warn (T "查询官方最新版本失败: $($_.Exception.Message)" "Failed to query the latest official version: $($_.Exception.Message)")
         # 尝试中国大陆镜像源
         try {
-            Write-Info "尝试从中国大陆镜像源查询: https://golang.google.cn/VERSION?m=text"
+            Write-Info (T "尝试从中国大陆镜像源查询: https://golang.google.cn/VERSION?m=text" "Trying China mainland mirror: https://golang.google.cn/VERSION?m=text")
             $ProgressPreference = 'SilentlyContinue'
             $response = Invoke-WebRequest -Uri 'https://golang.google.cn/VERSION?m=text' -UseBasicParsing -TimeoutSec 15
             $ProgressPreference = 'Continue'
             $latest = ($response.Content -split "`n")[0].Trim() -replace '^go', ''
             if ($latest -match '^\d+\.\d+(\.\d+)?$') {
-                Write-Success "获取到最新稳定版: go$latest"
+                Write-Success (T "获取到最新稳定版: go$latest" "Latest stable release: go$latest")
                 return $latest
             }
         } catch {
-            Write-Warn "中国大陆镜像查询也失败: $($_.Exception.Message)"
+            Write-Warn (T "中国大陆镜像查询也失败: $($_.Exception.Message)" "China mainland mirror query also failed: $($_.Exception.Message)")
         }
     }
-    Write-Warn "无法获取最新版本，使用默认版本 $($script:DefaultVersion) 安装"
+    Write-Warn (T "无法获取最新版本，使用默认版本 $($script:DefaultVersion) 安装" "Unable to get latest version; installing default version $($script:DefaultVersion)")
     return $script:DefaultVersion
 }
 
@@ -196,11 +236,11 @@ function Get-LatestGoVersion {
 # 预检查
 # ============================================================
 function Preflight-Check {
-    Write-Info "开始预检查..."
+    Write-Info (T "开始预检查..." "Starting preflight check...")
 
     # PowerShell 版本检查（需要 5.1 及以上）
     if ($PSVersionTable.PSVersion.Major -lt 5) {
-        Write-Err "PowerShell 版本过低，请使用 5.1 及以上版本"
+        Write-Err (T "PowerShell 版本过低，请使用 5.1 及以上版本" "PowerShell version is too old; please use 5.1 or later")
         exit 1
     }
 
@@ -211,7 +251,7 @@ function Preflight-Check {
 
     # 版本号格式校验
     if ($script:GoVersion -notmatch '^\d+\.\d+(\.\d+)?$') {
-        Write-Err "版本号格式错误: $($script:GoVersion)，应为形如 1.23.0"
+        Write-Err (T "版本号格式错误: $($script:GoVersion)，应为形如 1.23.0" "Invalid version format: $($script:GoVersion); expected something like 1.23.0")
         exit 1
     }
 
@@ -219,10 +259,10 @@ function Preflight-Check {
     if (-not $DryRun) {
         if (-not (Test-AdminUser)) {
             if ($UserScope) {
-                Write-Warn "以普通用户模式安装到 $($script:GoRoot)，仅配置当前用户环境变量"
+                Write-Warn (T "以普通用户模式安装到 $($script:GoRoot)，仅配置当前用户环境变量" "Installing as regular user to $($script:GoRoot); only current-user environment variables will be configured")
             } else {
-                Write-Err "需要管理员权限来安装到 $($script:GoRoot)"
-                Write-Info "请右键以管理员身份运行 PowerShell，或使用 -UserScope 参数以普通用户安装"
+                Write-Err (T "需要管理员权限来安装到 $($script:GoRoot)" "Administrator privileges are required to install to $($script:GoRoot)")
+                Write-Info (T "请右键以管理员身份运行 PowerShell，或使用 -UserScope 参数以普通用户安装" "Right-click and run PowerShell as Administrator, or use -UserScope to install as a regular user")
                 exit 1
             }
         }
@@ -248,56 +288,71 @@ function Preflight-Check {
         if ($currentVer) {
             $sameVersion = ($currentVer -eq $script:GoVersion)
             $inTarget    = ([IO.Path]::GetFullPath($foundGo) -ieq [IO.Path]::GetFullPath($goExePath))
-            Write-Warn "检测到已安装的 Go: v$currentVer ($foundGo)"
+            Write-Warn (T "检测到已安装的 Go: v$currentVer ($foundGo)" "Existing Go detected: v$currentVer ($foundGo)")
 
             if ($DryRun) {
                 if ($sameVersion) {
-                    Write-Warn "[DRY-RUN] 版本相同，本将清理旧安装并重新安装"
+                    Write-Warn (T "[DRY-RUN] 版本相同，本将清理旧安装并重新安装" "[DRY-RUN] Same version; would clean the old installation and reinstall")
                 } else {
-                    Write-Warn "[DRY-RUN] 检测到旧版本，本将清理旧版本并安装新版本"
+                    Write-Warn (T "[DRY-RUN] 检测到旧版本，本将清理旧版本并安装新版本" "[DRY-RUN] Old version detected; would remove it and install the new version")
                 }
                 if (-not $inTarget) {
-                    Write-Warn "[DRY-RUN] 注意: 旧版本位于其他目录，安装后将自动删除旧版本目录并清理 PATH 配置"
+                    Write-Warn (T "[DRY-RUN] 注意: 旧版本位于其他目录，安装后将自动删除旧版本目录并清理 PATH 配置" "[DRY-RUN] Note: old version is in another directory; after installation it will be removed and its PATH entry cleaned")
                 }
             } else {
                 if ($sameVersion) {
-                    $answer = Read-Host '已安装相同版本，是否重新安装? [y/N]'
+                    $answer = Read-Host (T "已安装相同版本，是否重新安装? [y/N]" "Same version already installed; reinstall? [y/N]")
                 } else {
-                    $answer = Read-Host '已安装不同版本，是否清理并重新安装? [y/N]'
+                    $answer = Read-Host (T "已安装不同版本，是否清理并重新安装? [y/N]" "A different version is installed; remove it and reinstall? [y/N]")
                 }
                 if ($answer -notmatch '^[Yy]$') {
-                    Write-Info '取消安装'
+                    Write-Info (T "取消安装" "Installation cancelled")
                     exit 0
                 }
                 # 旧版本不在目标目录时，记录其根目录，安装时自动删除并清理 PATH
                 if (-not $inTarget) {
                     $script:OldGoRoot = Split-Path (Split-Path $foundGo -Parent) -Parent
-                    Write-Warn "将自动删除旧版本目录: $($script:OldGoRoot) 并清理其 PATH 配置"
+                    Write-Warn (T "将自动删除旧版本目录: $($script:OldGoRoot) 并清理其 PATH 配置" "Old version directory will be removed automatically: $($script:OldGoRoot), and its PATH entries cleaned")
                 }
             }
         }
     }
 
-    Write-Success "预检查通过"
+    Write-Success (T "预检查通过" "Preflight check passed")
 }
 
 # ============================================================
 # 显示安装计划
 # ============================================================
 function Show-Plan {
-    Write-Host @"
+    $__modeText = if ($UserScope) { T '当前用户 (UserScope)' 'Current user (UserScope)' } else { T '系统级 (需管理员)' 'System-wide (admin required)' }
+    $zhText = @"
 ========================================
 Go 安装计划
 ========================================
 版本:          go$($script:GoVersion)
 架构:          $($script:GoArch)
 安装目录:      $($script:GoRoot)
-安装方式:      $(if ($UserScope) { '当前用户 (UserScope)' } else { '系统级 (需管理员)' })
+安装方式:      $__modeText
 配置代理:      $($script:ConfigProxy)
 创建工作空间:  $($script:CreateWorkspace)
 模拟运行:      $DryRun
 ========================================
 "@
+    $enText = @"
+========================================
+Go Installation Plan
+========================================
+Version:       go$($script:GoVersion)
+Architecture:  $($script:GoArch)
+Install dir:   $($script:GoRoot)
+Install mode:  $__modeText
+Configure proxy: $($script:ConfigProxy)
+Create workspace: $($script:CreateWorkspace)
+Dry run:       $DryRun
+========================================
+"@
+    Write-Host (T $zhText $enText)
 }
 
 # ============================================================
@@ -309,46 +364,46 @@ function Invoke-DownloadGo {
     $zipPath = Join-Path $script:TempDir $zipName
     $downloadUrl = $url
 
-    Write-Info "下载 Go $($script:GoVersion) ($($script:GoArch))..."
+    Write-Info (T "下载 Go $($script:GoVersion) ($($script:GoArch))..." "Downloading Go $($script:GoVersion) ($($script:GoArch))...")
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 下载: $zipPath <- $downloadUrl" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 下载: $zipPath <- $downloadUrl" "[DRY-RUN] Download: $zipPath <- $downloadUrl") -ForegroundColor Yellow
         $script:GoZipPath = $zipPath
         return
     }
 
     # 先尝试中国大陆镜像，失败后回退官方源
-    Write-Info "下载地址: $downloadUrl"
+    Write-Info (T "下载地址: $downloadUrl" "Download URL: $downloadUrl")
     try {
         $ProgressPreference = 'SilentlyContinue'
         Invoke-WebRequest -Uri $downloadUrl -OutFile $zipPath -UseBasicParsing
         $ProgressPreference = 'Continue'
     } catch {
-        Write-Err "下载失败，请检查版本号和网络连接"
-        Write-Info "可用版本请访问: https://go.dev/dl/"
+        Write-Err (T "下载失败，请检查版本号和网络连接" "Download failed; please check the version and network connection")
+        Write-Info (T "可用版本请访问: https://go.dev/dl/" "Available versions: https://go.dev/dl/")
         exit 1
     }
 
     # 验证文件完整性
     if ((Get-Item $zipPath).Length -le 0) {
-        Write-Err "下载的文件为空"
+        Write-Err (T "下载的文件为空" "Downloaded file is empty")
         exit 1
     }
 
     $script:GoZipPath = $zipPath
-    Write-Success "下载完成: $zipName"
+    Write-Success (T "下载完成: $zipName" "Download complete: $zipName")
 }
 
 # ============================================================
 # 安装 Go
 # ============================================================
 function Invoke-InstallGo {
-    Write-Info "安装 Go 到 $($script:GoRoot) ..."
+    Write-Info (T "安装 Go 到 $($script:GoRoot) ..." "Installing Go to $($script:GoRoot) ...")
     $goExePath = Join-Path $script:GoRoot 'bin\go.exe'
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 解压 $($script:GoZipPath) 到 $($script:GoRoot)" -ForegroundColor Yellow
-        Write-Host "[DRY-RUN] 验证: $goExePath" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 解压 $($script:GoZipPath) 到 $($script:GoRoot)" "[DRY-RUN] Extract $($script:GoZipPath) to $($script:GoRoot)") -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 验证: $goExePath" "[DRY-RUN] Verify: $goExePath") -ForegroundColor Yellow
         return
     }
 
@@ -365,10 +420,10 @@ function Invoke-InstallGo {
                 Get-Process -Name 'go*' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*$($script:GoRoot)*" } | Stop-Process -Force -ErrorAction SilentlyContinue
             } catch {}
         }
-        Write-Warn "删除旧版本目录: $($script:GoRoot)"
+        Write-Warn (T "删除旧版本目录: $($script:GoRoot)" "Removing old version directory: $($script:GoRoot)")
         Remove-Item $script:GoRoot -Recurse -Force -ErrorAction Continue
         if (Test-Path $script:GoRoot) {
-            Write-Err "删除旧版本失败: $($script:GoRoot) 可能被进程占用，请关闭 Go 相关程序后重试"
+            Write-Err (T "删除旧版本失败: $($script:GoRoot) 可能被进程占用，请关闭 Go 相关程序后重试" "Failed to remove old version: $($script:GoRoot) may be in use; close Go programs and try again")
             exit 1
         }
     }
@@ -380,18 +435,18 @@ function Invoke-InstallGo {
 
     # 验证安装
     if (-not (Test-Path $goExePath)) {
-        Write-Err "安装失败: 未找到 $goExePath"
+        Write-Err (T "安装失败: 未找到 $goExePath" "Installation failed: $goExePath not found")
         exit 1
     }
 
-    Write-Success "Go 安装完成"
+    Write-Success (T "Go 安装完成" "Go installation complete")
 }
 
 # ============================================================
 # 配置环境变量
 # ============================================================
 function Set-GoEnvironment {
-    Write-Info "配置环境变量..."
+    Write-Info (T "配置环境变量..." "Configuring environment variables...")
 
     $goBinPath    = Join-Path $script:GoRoot 'bin'
     $userGoBin    = '%USERPROFILE%\go\bin'      # 用户工作空间 bin（字面量，避免硬编码用户目录）
@@ -402,11 +457,11 @@ function Set-GoEnvironment {
     $targetScope = if ($UserScope) { $userTarget } else { $machineTarget }
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 设置环境变量 GOROOT = $($script:GoRoot) (目标: $(if ($UserScope) {'用户'} else {'系统'}))" -ForegroundColor Yellow
-        Write-Host "[DRY-RUN] 追加 PATH: $goBinPath (目标同作用域)" -ForegroundColor Yellow
-        Write-Host "[DRY-RUN] 追加用户 PATH: $userGoBin (仅用户)" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 设置环境变量 GOROOT = $($script:GoRoot) (目标: $(if ($UserScope) {'用户'} else {'系统'}))" "[DRY-RUN] Set environment variable GOROOT = $($script:GoRoot) (target: $(if ($UserScope) {'User'} else {'System'}))") -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 追加 PATH: $goBinPath (目标同作用域)" "[DRY-RUN] Append PATH: $goBinPath (same target scope)") -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 追加用户 PATH: $userGoBin (仅用户)" "[DRY-RUN] Append user PATH: $userGoBin (user only)") -ForegroundColor Yellow
         if ($script:OldGoRoot) {
-            Write-Host "[DRY-RUN] 删除旧版本目录: $($script:OldGoRoot) 并清理其 PATH 残留" -ForegroundColor Yellow
+            Write-Host (T "[DRY-RUN] 删除旧版本目录: $($script:OldGoRoot) 并清理其 PATH 残留" "[DRY-RUN] Remove old version directory: $($script:OldGoRoot) and clean its PATH entries") -ForegroundColor Yellow
         }
         return
     }
@@ -424,10 +479,10 @@ function Set-GoEnvironment {
             # 清理旧版本 GOROOT 环境变量
             [Environment]::SetEnvironmentVariable('GOROOT', $null, $targetScope)
         }
-        Write-Warn "删除旧版本目录: $($script:OldGoRoot)"
+        Write-Warn (T "删除旧版本目录: $($script:OldGoRoot)" "Removing old version directory: $($script:OldGoRoot)")
         Remove-Item $script:OldGoRoot -Recurse -Force -ErrorAction Continue
         if (Test-Path $script:OldGoRoot) {
-            Write-Err "删除旧版本失败: $($script:OldGoRoot) 可能被进程占用，请关闭 Go 相关程序后重试"
+            Write-Err (T "删除旧版本失败: $($script:OldGoRoot) 可能被进程占用，请关闭 Go 相关程序后重试" "Failed to remove old version: $($script:OldGoRoot) may be in use; close Go programs and try again")
             exit 1
         }
     }
@@ -458,7 +513,7 @@ function Set-GoEnvironment {
         }
         $newValue = ($cleaned -join ';').Trim(';')
         if ($newValue -ne $pathValue) {
-            Write-Warn "清理 PATH 残留 ($scope): $(($removed -join ', '))"
+            Write-Warn (T "清理 PATH 残留 ($scope): $(($removed -join ', '))" "Cleaning PATH leftovers ($scope): $(($removed -join ', '))")
             [Environment]::SetEnvironmentVariable('Path', $newValue, $scope)
         }
     }
@@ -500,7 +555,7 @@ function Set-GoEnvironment {
     }
     $env:PATH = "$goBinPath;$env:PATH"
 
-    Write-Success "环境变量配置完成 (GOROOT=$($script:GoRoot))"
+    Write-Success (T "环境变量配置完成 (GOROOT=$($script:GoRoot))" "Environment variables configured (GOROOT=$($script:GoRoot))")
 }
 
 # ============================================================
@@ -508,11 +563,11 @@ function Set-GoEnvironment {
 # ============================================================
 function Set-GoProxy {
     if (-not $script:ConfigProxy) {
-        Write-Info "跳过 GOPROXY 配置"
+        Write-Info (T "跳过 GOPROXY 配置" "Skipping GOPROXY configuration")
         return
     }
 
-    Write-Info "配置 GOPROXY (中国大陆加速)..."
+    Write-Info (T "配置 GOPROXY (中国大陆加速)..." "Configuring GOPROXY (China mainland acceleration)...")
 
     $goExe = Join-Path $script:GoRoot 'bin\go.exe'
     if ($DryRun) {
@@ -524,7 +579,7 @@ function Set-GoProxy {
     & $goExe env -w GO111MODULE=on
     & $goExe env -w GOPROXY=https://goproxy.cn,direct
 
-    Write-Success "GOPROXY 配置完成: $(& $goExe env GOPROXY)"
+    Write-Success (T "GOPROXY 配置完成: $(& $goExe env GOPROXY)" "GOPROXY configured: $(& $goExe env GOPROXY)")
 }
 
 # ============================================================
@@ -532,27 +587,27 @@ function Set-GoProxy {
 # ============================================================
 function New-GoWorkspace {
     if (-not $script:CreateWorkspace) {
-        Write-Info "跳过工作空间创建"
+        Write-Info (T "跳过工作空间创建" "Skipping workspace creation")
         return
     }
 
     $wsDir = Join-Path $env:USERPROFILE 'go\bin'
-    Write-Info "创建 Go 工作空间目录: $wsDir"
+    Write-Info (T "创建 Go 工作空间目录: $wsDir" "Creating Go workspace directory: $wsDir")
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 创建目录: $wsDir" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 创建目录: $wsDir" "[DRY-RUN] Create directory: $wsDir") -ForegroundColor Yellow
         return
     }
 
     New-Item -ItemType Directory -Path $wsDir -Force | Out-Null
-    Write-Success "工作空间创建完成: $wsDir"
+    Write-Success (T "工作空间创建完成: $wsDir" "Workspace created: $wsDir")
 }
 
 # ============================================================
 # 验证安装
 # ============================================================
 function Test-GoInstallation {
-    Write-Info "验证安装..."
+    Write-Info (T "验证安装..." "Verifying installation...")
 
     $goExe = Join-Path $script:GoRoot 'bin\go.exe'
     if ($DryRun) {
@@ -561,7 +616,7 @@ function Test-GoInstallation {
         return
     }
 
-    Write-Success "Go 版本: $(& $goExe version)"
+    Write-Success (T "Go 版本: $(& $goExe version)" "Go version: $(& $goExe version)")
     Write-Info "GOPROXY: $(& $goExe env GOPROXY)"
     Write-Info "GOROOT : $(& $goExe env GOROOT)"
 }
@@ -572,10 +627,10 @@ function Test-GoInstallation {
 function Remove-TempDir {
     if (Test-Path $script:TempDir) {
         if ($DryRun) {
-            Write-Host "[DRY-RUN] 清理临时目录: $($script:TempDir)" -ForegroundColor Yellow
+            Write-Host (T "[DRY-RUN] 清理临时目录: $($script:TempDir)" "[DRY-RUN] Clean temp directory: $($script:TempDir)") -ForegroundColor Yellow
         } else {
             Remove-Item $script:TempDir -Recurse -Force -ErrorAction SilentlyContinue
-            Write-Info "临时文件已清理"
+            Write-Info (T "临时文件已清理" "Temporary files cleaned")
         }
     }
 }
@@ -590,7 +645,7 @@ function Main {
     if ($Help) { Show-Help; exit 0 }
 
     Write-Host "========================================" -ForegroundColor Blue
-    Write-Host "     Go 语言安装脚本 (官方二进制包)"      -ForegroundColor Blue
+    Write-Host (T "     Go 语言安装脚本 (官方二进制包)" "     Go Language Installer (Official Binary Package)")      -ForegroundColor Blue
     Write-Host "========================================" -ForegroundColor Blue
     Write-Host ""
 
@@ -612,7 +667,7 @@ function Main {
         Show-Plan
 
         if ($DryRun) {
-            Write-Info "模拟运行模式，不执行实际操作"
+            Write-Info (T "模拟运行模式，不执行实际操作" "Dry-run mode; no changes will be made")
             Write-Host ""
         }
 
@@ -628,14 +683,14 @@ function Main {
 
     Write-Host ""
     Write-Host "========================================" -ForegroundColor Green
-    Write-Host "     安装完成！"                        -ForegroundColor Green
+    Write-Host (T "     安装完成！" "     Installation Complete!")                        -ForegroundColor Green
     Write-Host "========================================" -ForegroundColor Green
     Write-Host ""
-    Write-Host "请关闭当前 PowerShell 窗口后重新打开，使环境变量立即生效："
-    Write-Host "  重新打开终端后输入 go version 验证安装" -ForegroundColor Yellow
-    Write-Host "  验证: go version"                       -ForegroundColor Yellow
+    Write-Host (T "请关闭当前 PowerShell 窗口后重新打开，使环境变量立即生效：" "Close and reopen this PowerShell window for the environment variables to take effect:")
+    Write-Host (T "  重新打开终端后输入 go version 验证安装" "  Run go version in a new terminal to verify the installation") -ForegroundColor Yellow
+    Write-Host (T "  验证: go version" "  Verify: go version")                       -ForegroundColor Yellow
     Write-Host ""
-    Write-Host "开始编程 (示例):"
+    Write-Host (T "开始编程 (示例):" "Start coding (example):")
     Write-Host "  cd $env:USERPROFILE\go"                -ForegroundColor Yellow
     Write-Host "  go mod init hello"                     -ForegroundColor Yellow
     Write-Host "  go run hello.go"                       -ForegroundColor Yellow

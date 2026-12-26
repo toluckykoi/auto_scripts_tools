@@ -6,8 +6,19 @@
 # 主要功能：如果某个IP的登录失败次数超过设定的最大次数，则阻止该IP的进一步登录尝试。
 # 通过iptables防火墙阻止连接，当一个IP尝试登录次数超过5次时，iptables会阻止来自该IP的所有连接。
 
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
 
-[ $(id -u) -gt 0 ] && echo "请用root用户执行此脚本，Ubuntu请使用 sudo xxx." && exit 1
+
+[ $(id -u) -gt 0 ] && echo "$(t "请用root用户执行此脚本，Ubuntu请使用 sudo xxx." "Please run this script as root; on Ubuntu use sudo xxx.")" && exit 1
 
 
 function secrity(){

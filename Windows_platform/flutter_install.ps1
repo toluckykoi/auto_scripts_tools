@@ -5,6 +5,19 @@
 # @Update time : 2026-11-08
 # @Description : Flutter SDK 安装脚本 - 使用官方二进制包安装（Windows 版，对应 Linux 下 flutter_install.sh）
 
+# 加载公共多语言支持库 Common_Lib/i18n.ps1
+$__i18nDir = $PSScriptRoot
+while ($__i18nDir -and -not (Test-Path (Join-Path $__i18nDir "Common_Lib\i18n.ps1"))) {
+    $__i18nDir = Split-Path $__i18nDir -Parent
+}
+if (-not $__i18nDir) {
+    Write-Host "[X] 找不到公共库 Common_Lib/i18n.ps1，请确认仓库文件完整。" -ForegroundColor Red
+    exit 1
+}
+. (Join-Path $__i18nDir "Common_Lib\i18n.ps1")
+Remove-Variable __i18nDir -ErrorAction SilentlyContinue
+
+
 <#
 .SYNOPSIS
     在 Windows 上使用官方二进制包安装 Flutter SDK
@@ -111,7 +124,7 @@ function Write-Err     { Write-Host "[ERROR]   $args" -ForegroundColor Red }
 # ============================================================
 function Show-Help {
     $name = Split-Path -Leaf $PSCommandPath
-    Write-Host @"
+    $zhText = @"
 用法: .\$name [-Version <版本号>] [-Channel <渠道>] [选项]
 
 选项:
@@ -138,6 +151,34 @@ function Show-Help {
     - 镜像模式时会额外配置 PUB_HOSTED_URL 与 FLUTTER_STORAGE_BASE_URL 加速
     - 构建依赖（Visual Studio / Android Studio 等）请运行 flutter doctor 检测
 "@
+    $enText = @"
+Usage: .\$name [-Version <version>] [-Channel <channel>] [options]
+
+Options:
+    -Version <ver>         Flutter version to install (default: latest stable)
+    -Channel <channel>     Release channel: stable/beta/dev (default: stable)
+    -InstallDir <path>     Installation directory (default: %ProgramFiles%\flutter)
+    -UserScope             Install for current user (no admin; user env vars only)
+    -Mirror <source>       Download source: official/mirror_cn (default: official)
+    -NoMirror              Explicitly use official source (= -Mirror official)
+    -Yes                   Skip confirmation when installed; overwrite automatically
+    -DryRun                Preview actions without executing them
+    -Help                  Show this help message
+
+Examples:
+    .\$name                               # Install latest stable automatically
+    .\$name -Version 3.27.1               # Install a specific version
+    .\$name -Channel beta                 # Install latest beta
+    .\$name -Mirror mirror_cn             # Use China mirror (storage.flutter-io.cn)
+    .\$name -UserScope                    # Install as non-admin user
+    .\$name -DryRun                       # Preview installation steps
+
+Notes:
+    - Only $($script:FlutterRoot)\bin is added to PATH after installation
+    - Mirror mode also sets PUB_HOSTED_URL and FLUTTER_STORAGE_BASE_URL
+    - For build dependencies (Visual Studio / Android Studio, etc.), run flutter doctor
+"@
+    Write-Host (T $zhText $enText)
 }
 
 # ============================================================
@@ -156,7 +197,7 @@ function Get-FlutterArch {
     switch ($arch) {
         'AMD64' { return 'x64' }
         'ARM64' { return 'arm64' }
-        default { throw "不支持的架构: $arch" }
+        default { throw (T "不支持的架构: $arch" "Unsupported architecture: $arch") }
     }
 }
 
@@ -172,7 +213,7 @@ function Get-ReleaseJson {
             return ($response.Content | ConvertFrom-Json)
         }
     } catch {
-        Write-Warn "获取发布信息失败: $($_.Exception.Message)"
+        Write-Warn (T "获取发布信息失败: $($_.Exception.Message)" "Failed to get release info: $($_.Exception.Message)")
     }
     return $null
 }
@@ -180,22 +221,22 @@ function Get-ReleaseJson {
 # 通过 releases_windows.json 自动获取指定渠道最新版本号
 function Get-LatestFlutterVersion {
     param([string]$TargetChannel = 'stable')
-    Write-Info "正在从发布源查询 Flutter 最新 $TargetChannel 版..."
+    Write-Info (T "正在从发布源查询 Flutter 最新 $TargetChannel 版..." "Querying latest Flutter $TargetChannel release from source...")
     $releaseJson = Get-ReleaseJson $script:OfficialBase
     if (-not $releaseJson) {
-        Write-Warn "官方源查询失败，尝试国内镜像源..."
+        Write-Warn (T "官方源查询失败，尝试国内镜像源..." "Official source query failed; trying China mirror...")
         $releaseJson = Get-ReleaseJson $script:MirrorBase
     }
     if ($releaseJson -and $releaseJson.releases) {
         # 在发布列表中查找目标渠道与当前架构匹配的版本
         foreach ($rel in $releaseJson.releases) {
             if ($rel.channel -eq $TargetChannel -and $rel.version) {
-                Write-Success "获取到最新 $TargetChannel 版: $($rel.version)"
+                Write-Success (T "获取到最新 $TargetChannel 版: $($rel.version)" "Latest $TargetChannel version: $($rel.version)")
                 return $rel.version
             }
         }
     }
-    Write-Warn "无法获取最新版本，使用默认版本 $($script:DefaultVersion) 安装"
+    Write-Warn (T "无法获取最新版本，使用默认版本 $($script:DefaultVersion) 安装" "Unable to get latest version; using default version $($script:DefaultVersion)")
     return $script:DefaultVersion
 }
 
@@ -203,11 +244,11 @@ function Get-LatestFlutterVersion {
 # 预检查
 # ============================================================
 function Preflight-Check {
-    Write-Info "开始预检查..."
+    Write-Info (T "开始预检查..." "Starting preflight check...")
 
     # PowerShell 版本检查（需要 5.1 及以上）
     if ($PSVersionTable.PSVersion.Major -lt 5) {
-        Write-Err "PowerShell 版本过低，请使用 5.1 及以上版本"
+        Write-Err (T "PowerShell 版本过低，请使用 5.1 及以上版本" "PowerShell version is too old; please use 5.1 or later")
         exit 1
     }
 
@@ -220,7 +261,7 @@ function Preflight-Check {
 
     # 版本号格式校验
     if ($script:FlutterVersion -notmatch '^\d+\.\d+(\.\d+)?(\-[0-9a-zA-Z.]+)?$') {
-        Write-Err "版本号格式错误: $($script:FlutterVersion)，应为形如 3.27.1"
+        Write-Err (T "版本号格式错误: $($script:FlutterVersion)，应为形如 3.27.1" "Invalid version format: $($script:FlutterVersion); expected something like 3.27.1")
         exit 1
     }
 
@@ -228,10 +269,10 @@ function Preflight-Check {
     if (-not $DryRun) {
         if (-not (Test-AdminUser)) {
             if ($UserScope) {
-                Write-Warn "以普通用户模式安装到 $($script:FlutterRoot)，仅配置当前用户环境变量"
+                Write-Warn (T "以普通用户模式安装到 $($script:FlutterRoot)，仅配置当前用户环境变量" "Installing as regular user to $($script:FlutterRoot); only current-user environment variables will be configured")
             } else {
-                Write-Err "需要管理员权限来安装到 $($script:FlutterRoot)"
-                Write-Info "请右键以管理员身份运行 PowerShell，或使用 -UserScope 参数以普通用户安装"
+                Write-Err (T "需要管理员权限来安装到 $($script:FlutterRoot)" "Administrator privileges are required to install to $($script:FlutterRoot)")
+                Write-Info (T "请右键以管理员身份运行 PowerShell，或使用 -UserScope 参数以普通用户安装" "Right-click and run PowerShell as Administrator, or use -UserScope to install as a regular user")
                 exit 1
             }
         }
@@ -252,20 +293,20 @@ function Preflight-Check {
         $currentVer = (& $foundFlutter --version 2>$null | Select-Object -First 1)
         $currentVer = ([regex]::Match($currentVer, 'flutter (\d+\.\d+(\.\d+)?)').Groups[1].Value)
         if ($currentVer) {
-            Write-Warn "检测到已安装的 Flutter: v$currentVer ($foundFlutter)"
+            Write-Warn (T "检测到已安装的 Flutter: v$currentVer ($foundFlutter)" "Existing Flutter detected: v$currentVer ($foundFlutter)")
             if ($DryRun) {
-                Write-Warn "[DRY-RUN] 本将清理旧安装并重新安装"
+                Write-Warn (T "[DRY-RUN] 本将清理旧安装并重新安装" "[DRY-RUN] Would clean the old installation and reinstall")
             } else {
                 if ($currentVer -eq $script:FlutterVersion -and -not $Yes) {
-                    $answer = Read-Host '已安装相同版本，是否重新安装? [y/N]'
+                    $answer = Read-Host (T "已安装相同版本，是否重新安装? [y/N]" "Same version already installed; reinstall? [y/N]")
                     if ($answer -notmatch '^[Yy]$') {
-                        Write-Info '取消安装'
+                        Write-Info (T "取消安装" "Installation cancelled")
                         exit 0
                     }
                 } elseif ($currentVer -ne $script:FlutterVersion -and -not $Yes) {
-                    $answer = Read-Host "已安装 v$currentVer，是否覆盖安装 v$($script:FlutterVersion)? [y/N]"
+                    $answer = Read-Host (T "已安装 v$currentVer，是否覆盖安装 v$($script:FlutterVersion)? [y/N]" "v$currentVer is installed; overwrite with v$($script:FlutterVersion)? [y/N]")
                     if ($answer -notmatch '^[Yy]$') {
-                        Write-Info '取消安装'
+                        Write-Info (T "取消安装" "Installation cancelled")
                         exit 0
                     }
                 }
@@ -273,26 +314,42 @@ function Preflight-Check {
         }
     }
 
-    Write-Success "预检查通过"
+    Write-Success (T "预检查通过" "Preflight check passed")
 }
 
 # ============================================================
 # 显示安装计划
 # ============================================================
 function Show-Plan {
-    Write-Host @"
+    $__modeText = if ($UserScope) { T '当前用户 (UserScope)' 'Current user (UserScope)' } else { T '系统级 (需管理员)' 'System-wide (admin required)' }
+    $__srcText = if ($script:ConfigMirror) { T '国内镜像 (storage.flutter-io.cn)' 'China mirror (storage.flutter-io.cn)' } else { T '官方源 (storage.googleapis.com)' 'Official source (storage.googleapis.com)' }
+    $zhText = @"
 ========================================
 Flutter 安装计划
 ========================================
 版本:          $($script:FlutterVersion) ($($script:FlutterChannel))
 架构:          x64
 安装目录:      $($script:FlutterRoot)
-安装方式:      $(if ($UserScope) { '当前用户 (UserScope)' } else { '系统级 (需管理员)' })
-下载源:        $(if ($script:ConfigMirror) { '国内镜像 (storage.flutter-io.cn)' } else { '官方源 (storage.googleapis.com)' })
+安装方式:      $__modeText
+下载源:        $__srcText
 配置镜像:      $($script:ConfigMirror)
 模拟运行:      $DryRun
 ========================================
 "@
+    $enText = @"
+========================================
+Flutter Installation Plan
+========================================
+Version:       $($script:FlutterVersion) ($($script:FlutterChannel))
+Architecture:  x64
+Install dir:   $($script:FlutterRoot)
+Install mode:  $__modeText
+Download src:  $__srcText
+Mirror config: $($script:ConfigMirror)
+Dry run:       $DryRun
+========================================
+"@
+    Write-Host (T $zhText $enText)
 }
 
 # ============================================================
@@ -304,57 +361,57 @@ function Invoke-DownloadFlutter {
     $url     = "$baseUrl/$($script:FlutterChannel)/windows/$zipName"
     $zipPath = Join-Path $script:TempDir $zipName
 
-    Write-Info "下载 Flutter $($script:FlutterVersion) ($($script:FlutterChannel))..."
+    Write-Info (T "下载 Flutter $($script:FlutterVersion) ($($script:FlutterChannel))..." "Downloading Flutter $($script:FlutterVersion) ($($script:FlutterChannel))...")
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 下载: $zipPath <- $url" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 下载: $zipPath <- $url" "[DRY-RUN] Download: $zipPath <- $url") -ForegroundColor Yellow
         $script:ZipPath = $zipPath
         return
     }
 
-    Write-Info "下载地址: $url"
+    Write-Info (T "下载地址: $url" "Download URL: $url")
     try {
         $ProgressPreference = 'SilentlyContinue'
         # 国内镜像下载建议使用代理，这里直接用 Invoke-WebRequest
         Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
         $ProgressPreference = 'Continue'
     } catch {
-        Write-Err "下载失败，请检查版本号和网络连接"
+        Write-Err (T "下载失败，请检查版本号和网络连接" "Download failed; please check the version and network connection")
         if ($script:ConfigMirror) {
-            Write-Info "可尝试 -Mirror official 使用官方源，或 -Mirror mirror_cn 使用国内镜像"
+            Write-Info (T "可尝试 -Mirror official 使用官方源，或 -Mirror mirror_cn 使用国内镜像" "Try -Mirror official for the official source, or -Mirror mirror_cn for the China mirror")
         } else {
-            Write-Info "可尝试 -Mirror mirror_cn 使用国内镜像下载"
+            Write-Info (T "可尝试 -Mirror mirror_cn 使用国内镜像下载" "Try -Mirror mirror_cn to download from the China mirror")
         }
-        Write-Info "可用版本请访问: https://docs.flutter.dev/release/archive"
+        Write-Info (T "可用版本请访问: https://docs.flutter.dev/release/archive" "Available versions: https://docs.flutter.dev/release/archive")
         exit 1
     }
 
     # 验证文件完整性
     if ((Get-Item $zipPath).Length -le 0) {
-        Write-Err "下载的文件为空"
+        Write-Err (T "下载的文件为空" "Downloaded file is empty")
         exit 1
     }
 
     $script:ZipPath = $zipPath
-    Write-Success "下载完成: $zipName"
+    Write-Success (T "下载完成: $zipName" "Download complete: $zipName")
 }
 
 # ============================================================
 # 安装 Flutter SDK
 # ============================================================
 function Invoke-InstallFlutter {
-    Write-Info "安装 Flutter 到 $($script:FlutterRoot) ..."
+    Write-Info (T "安装 Flutter 到 $($script:FlutterRoot) ..." "Installing Flutter to $($script:FlutterRoot) ...")
     $flutterExePath = Join-Path $script:FlutterRoot 'bin\flutter.bat'
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 解压 $($script:ZipPath) 到 $($script:FlutterRoot)" -ForegroundColor Yellow
-        Write-Host "[DRY-RUN] 验证: $flutterExePath" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 解压 $($script:ZipPath) 到 $($script:FlutterRoot)" "[DRY-RUN] Extract $($script:ZipPath) to $($script:FlutterRoot)") -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 验证: $flutterExePath" "[DRY-RUN] Verify: $flutterExePath") -ForegroundColor Yellow
         return
     }
 
     # 解压到临时目录
     $stageDir = Join-Path $script:TempDir 'extract'
-    Write-Info "解压中 (包较大，请耐心等待)..."
+    Write-Info (T "解压中 (包较大，请耐心等待)..." "Extracting (large package, please wait)...")
     Expand-Archive -Path $script:ZipPath -DestinationPath $stageDir -Force
 
     # 若目标目录已存在，删除旧版本 (先退出可能占用的进程)
@@ -367,10 +424,10 @@ function Invoke-InstallFlutter {
                     Stop-Process -Force -ErrorAction SilentlyContinue
             } catch {}
         }
-        Write-Warn "删除旧版本目录: $($script:FlutterRoot)"
+        Write-Warn (T "删除旧版本目录: $($script:FlutterRoot)" "Removing old version directory: $($script:FlutterRoot)")
         Remove-Item $script:FlutterRoot -Recurse -Force -ErrorAction Continue
         if (Test-Path $script:FlutterRoot) {
-            Write-Err "删除旧版本失败: $($script:FlutterRoot) 可能被进程占用，请关闭 Flutter/Dart 相关程序后重试"
+            Write-Err (T "删除旧版本失败: $($script:FlutterRoot) 可能被进程占用，请关闭 Flutter/Dart 相关程序后重试" "Failed to remove old version: $($script:FlutterRoot) may be in use; close Flutter/Dart programs and try again")
             exit 1
         }
     }
@@ -382,18 +439,18 @@ function Invoke-InstallFlutter {
 
     # 验证安装
     if (-not (Test-Path $flutterExePath)) {
-        Write-Err "安装失败: 未找到 $flutterExePath"
+        Write-Err (T "安装失败: 未找到 $flutterExePath" "Installation failed: $flutterExePath not found")
         exit 1
     }
 
-    Write-Success "Flutter 安装完成"
+    Write-Success (T "Flutter 安装完成" "Flutter installation complete")
 }
 
 # ============================================================
 # 配置环境变量
 # ============================================================
 function Set-FlutterEnvironment {
-    Write-Info "配置环境变量..."
+    Write-Info (T "配置环境变量..." "Configuring environment variables...")
 
     $flutterBinPath = Join-Path $script:FlutterRoot 'bin'
     $machineTarget  = [EnvironmentVariableTarget]::Machine
@@ -403,10 +460,10 @@ function Set-FlutterEnvironment {
     $targetScope = if ($UserScope) { $userTarget } else { $machineTarget }
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 追加 PATH: $flutterBinPath (目标: $(if ($UserScope) {'用户'} else {'系统'}))" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 追加 PATH: $flutterBinPath (目标: $(if ($UserScope) {'用户'} else {'系统'}))" "[DRY-RUN] Append PATH: $flutterBinPath (target: $(if ($UserScope) {'User'} else {'System'}))") -ForegroundColor Yellow
         if ($script:ConfigMirror) {
-            Write-Host "[DRY-RUN] 追加用户变量 PUB_HOSTED_URL = https://pub.flutter-io.cn" -ForegroundColor Yellow
-            Write-Host "[DRY-RUN] 追加用户变量 FLUTTER_STORAGE_BASE_URL = https://storage.flutter-io.cn" -ForegroundColor Yellow
+            Write-Host (T "[DRY-RUN] 追加用户变量 PUB_HOSTED_URL = https://pub.flutter-io.cn" "[DRY-RUN] Append user variable PUB_HOSTED_URL = https://pub.flutter-io.cn") -ForegroundColor Yellow
+            Write-Host (T "[DRY-RUN] 追加用户变量 FLUTTER_STORAGE_BASE_URL = https://storage.flutter-io.cn" "[DRY-RUN] Append user variable FLUTTER_STORAGE_BASE_URL = https://storage.flutter-io.cn") -ForegroundColor Yellow
         }
         return
     }
@@ -429,7 +486,7 @@ function Set-FlutterEnvironment {
 
     # 配置国内镜像加速（仅在镜像模式）
     if ($script:ConfigMirror) {
-        Write-Info "配置镜像加速环境变量 (PUB_HOSTED_URL / FLUTTER_STORAGE_BASE_URL)..."
+        Write-Info (T "配置镜像加速环境变量 (PUB_HOSTED_URL / FLUTTER_STORAGE_BASE_URL)..." "Configuring mirror acceleration variables (PUB_HOSTED_URL / FLUTTER_STORAGE_BASE_URL)...")
         [Environment]::SetEnvironmentVariable('PUB_HOSTED_URL', 'https://pub.flutter-io.cn', $userTarget)
         [Environment]::SetEnvironmentVariable('FLUTTER_STORAGE_BASE_URL', 'https://storage.flutter-io.cn', $userTarget)
     }
@@ -441,14 +498,14 @@ function Set-FlutterEnvironment {
         $env:FLUTTER_STORAGE_BASE_URL = 'https://storage.flutter-io.cn'
     }
 
-    Write-Success "环境变量配置完成 (Flutter: $flutterBinPath)"
+    Write-Success (T "环境变量配置完成 (Flutter: $flutterBinPath)" "Environment variables configured (Flutter: $flutterBinPath)")
 }
 
 # ============================================================
 # 验证安装
 # ============================================================
 function Test-FlutterInstallation {
-    Write-Info "验证安装 (首次运行会自动下载 Dart SDK，请耐心等待)..."
+    Write-Info (T "验证安装 (首次运行会自动下载 Dart SDK，请耐心等待)..." "Verifying installation (first run downloads the Dart SDK, please wait)...")
 
     $flutterExe = Join-Path $script:FlutterRoot 'bin\flutter.bat'
     if ($DryRun) {
@@ -458,15 +515,15 @@ function Test-FlutterInstallation {
     }
 
     # 首次运行 flutter 会下载 Dart SDK 并初始化
-    Write-Info "运行 flutter --version (首次可能下载 Dart SDK)..."
+    Write-Info (T "运行 flutter --version (首次可能下载 Dart SDK)..." "Running flutter --version (may download Dart SDK on first run)...")
     & $flutterExe --version 2>&1 | Select-Object -First 5
     if ($LASTEXITCODE -ne 0) {
-        Write-Warn "flutter --version 执行异常，请检查网络或镜像配置"
+        Write-Warn (T "flutter --version 执行异常，请检查网络或镜像配置" "flutter --version failed; please check network or mirror configuration")
     }
 
-    Write-Success "安装验证完成"
+    Write-Success (T "安装验证完成" "Installation verification complete")
     if ($script:ConfigMirror) {
-        Write-Info "提示: 已配置国内镜像加速，可运行 flutter doctor 检查开发环境"
+        Write-Info (T "提示: 已配置国内镜像加速，可运行 flutter doctor 检查开发环境" "Tip: China mirror acceleration is configured; run flutter doctor to check your development environment")
     }
 }
 
@@ -476,10 +533,10 @@ function Test-FlutterInstallation {
 function Remove-TempDir {
     if (Test-Path $script:TempDir) {
         if ($DryRun) {
-            Write-Host "[DRY-RUN] 清理临时目录: $($script:TempDir)" -ForegroundColor Yellow
+            Write-Host (T "[DRY-RUN] 清理临时目录: $($script:TempDir)" "[DRY-RUN] Clean temp directory: $($script:TempDir)") -ForegroundColor Yellow
         } else {
             Remove-Item $script:TempDir -Recurse -Force -ErrorAction SilentlyContinue
-            Write-Info "临时文件已清理"
+            Write-Info (T "临时文件已清理" "Temporary files cleaned")
         }
     }
 }
@@ -496,14 +553,14 @@ function Main {
     # 架构检查（官方 Windows 发布包仅提供 x64 与 arm64，arm64 通过模拟运行）
     try {
         $arch = Get-FlutterArch
-        Write-Success "架构支持: $arch (Windows)"
+        Write-Success (T "架构支持: $arch (Windows)" "Architecture supported: $arch (Windows)")
     } catch {
         Write-Err $_.Exception.Message
         exit 1
     }
 
     Write-Host "========================================" -ForegroundColor Blue
-    Write-Host "     Flutter SDK 安装脚本 (官方二进制包)"  -ForegroundColor Blue
+    Write-Host (T "     Flutter SDK 安装脚本 (官方二进制包)" "     Flutter SDK Installer (Official Binary Package)")  -ForegroundColor Blue
     Write-Host "========================================" -ForegroundColor Blue
     Write-Host ""
 
@@ -517,7 +574,7 @@ function Main {
         Show-Plan
 
         if ($DryRun) {
-            Write-Info "模拟运行模式，不执行实际操作"
+            Write-Info (T "模拟运行模式，不执行实际操作" "Dry-run mode; no changes will be made")
             Write-Host ""
         }
 
@@ -531,18 +588,18 @@ function Main {
 
     Write-Host ""
     Write-Host "========================================" -ForegroundColor Green
-    Write-Host "     安装完成！"                        -ForegroundColor Green
+    Write-Host (T "     安装完成！" "     Installation Complete!")                        -ForegroundColor Green
     Write-Host "========================================" -ForegroundColor Green
     Write-Host ""
-    Write-Host "请关闭当前 PowerShell 窗口后重新打开，使环境变量立即生效："
-    Write-Host "  重新打开终端后输入 flutter --version 验证安装" -ForegroundColor Yellow
+    Write-Host (T "请关闭当前 PowerShell 窗口后重新打开，使环境变量立即生效：" "Close and reopen this PowerShell window for the environment variables to take effect:")
+    Write-Host (T "  重新打开终端后输入 flutter --version 验证安装" "  Run flutter --version in a new terminal to verify the installation") -ForegroundColor Yellow
     Write-Host ""
-    Write-Host "创建新项目 (示例):"
+    Write-Host (T "创建新项目 (示例):" "Create a new project (example):")
     Write-Host "  flutter create my_app"               -ForegroundColor Yellow
     Write-Host "  cd my_app"                           -ForegroundColor Yellow
     Write-Host "  flutter run"                         -ForegroundColor Yellow
     Write-Host ""
-    Write-Host "检查开发环境依赖:"
+    Write-Host (T "检查开发环境依赖:" "Check development environment dependencies:")
     Write-Host "  flutter doctor"                      -ForegroundColor Yellow
 }
 

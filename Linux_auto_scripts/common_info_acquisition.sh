@@ -6,18 +6,31 @@
 # @Update time :
 # @Description : 记录Linux中常用获取信息条件(统一标准)
 
+# 加载公共多语言支持库 Common_Lib/i18n.sh
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
+
 
 # 获取当前系统登录用户名
 CURRENT_USER=${SUDO_USER:-$(whoami)}
-echo "当前用户：${CURRENT_USER}"
+echo "$(t "当前用户" "Current user"): ${CURRENT_USER}"
 
 # 获取当前系统登录的主目录
 USER_HOME_DIR=$(eval echo "~$CURRENT_USER")
-echo "当前用户家目录：${USER_HOME_DIR}"
+echo "$(t "当前用户家目录" "User home directory"): ${USER_HOME_DIR}"
 
 # 获取当前脚本运行的目录
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-echo "当前脚本运行目录：${SCRIPT_DIR}"
+echo "$(t "当前脚本运行目录" "Script directory"): ${SCRIPT_DIR}"
 
 # 提取并输出当前 Linux 操作系统的发行版 ID（名称）
 DISTRO_ID=$(cat /etc/os-release | grep "^ID=" | awk -F '=' '{print $2}')

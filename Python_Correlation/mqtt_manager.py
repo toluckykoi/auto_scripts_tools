@@ -20,6 +20,14 @@ from typing import Any, Optional, Dict, Callable
 from queue import Queue
 from concurrent.futures import ThreadPoolExecutor
 
+import os as _os
+import sys as _sys
+_p = _os.path.dirname(_os.path.abspath(__file__))
+while _p != _os.path.dirname(_p) and not _os.path.isdir(_os.path.join(_p, 'Common_Lib')):
+    _p = _os.path.dirname(_p)
+_sys.path.insert(0, _os.path.join(_p, 'Common_Lib'))
+from i18n import t
+
 
 class MQTTError(Exception):
     """MQTT基础异常"""
@@ -116,7 +124,7 @@ class EnhancedMQTTClient:
             self._port = port or 8084
             transport = "websockets"
         else:
-            raise ValueError("不支持的协议模式，请选择'mqtt', 'mqtts', 'ws', 或 'wss'")
+            raise ValueError(t("不支持的协议模式，请选择'mqtt', 'mqtts', 'ws', 或 'wss'", "Unsupported protocol scheme, please choose 'mqtt', 'mqtts', 'ws', or 'wss'"))
 
         self.client = mqtt.Client(client_id=self.client_id, transport=transport)
         self._configure_client()
@@ -160,7 +168,7 @@ class EnhancedMQTTClient:
             self.client.tls_insecure_set(False)
             self.tls_enabled = True
         else:
-            raise ValueError("当前协议不需要TLS加密!")
+            raise ValueError(t("当前协议不需要TLS加密!", "The current protocol does not require TLS encryption!"))
 
     def _on_connect(self, client, userdata, flags, rc):
         """连接回调"""
@@ -168,25 +176,25 @@ class EnhancedMQTTClient:
             self._connect_event.set()
             self._reconnect_count = 0
             self._connect_status.put(True)
-            print(f"[INFO] 成功连接到 {self._host}:{self._port}")
+            print(t(f"[INFO] 成功连接到 {self._host}:{self._port}", f"[INFO] Connected to {self._host}:{self._port}"))
             
             # 连接成功后订阅所有已注册的主题
             for topic, (qos, _) in self.topic_handlers.items():
                 result, mid = self.client.subscribe(topic, qos)
                 if result == mqtt.MQTT_ERR_SUCCESS:
-                    print(f"[INFO] 已恢复订阅: {topic} (QoS {qos})")
+                    print(t(f"[INFO] 已恢复订阅: {topic} (QoS {qos})", f"[INFO] Subscription restored: {topic} (QoS {qos})"))
                 else:
-                    print(f"[ERROR] 订阅恢复失败: {topic} - {mqtt.error_string(result)}")
+                    print(t(f"[ERROR] 订阅恢复失败: {topic} - {mqtt.error_string(result)}", f"[ERROR] Failed to restore subscription: {topic} - {mqtt.error_string(result)}"))
         else:
             error_msg = mqtt.connack_string(rc)
             self._connection_error = error_msg
             self._connect_event.set()
             self._connect_status.put(False)
-            print(f"[ERROR] 连接失败: {error_msg}")
+            print(t(f"[ERROR] 连接失败: {error_msg}", f"[ERROR] Connection failed: {error_msg}"))
 
     def _on_disconnect(self, client, userdata, rc):
         """断开连接回调"""
-        print(f"[WARNING] 连接断开，代码: {rc}")
+        print(t(f"[WARNING] 连接断开，代码: {rc}", f"[WARNING] Disconnected, code: {rc}"))
         self._connect_event.clear()
         if not self._manual_disconnect and self.auto_reconnect:
             self._start_reconnect()
@@ -208,9 +216,9 @@ class EnhancedMQTTClient:
                     handler(msg.topic, payload)
                     break
             else:
-                print(f"[WARNING] 未注册的话题: {msg.topic}")
+                print(t(f"[WARNING] 未注册的话题: {msg.topic}", f"[WARNING] Unregistered topic: {msg.topic}"))
         except Exception as e:
-            print(f"[ERROR] 消息处理失败: {str(e)}")
+            print(t(f"[ERROR] 消息处理失败: {str(e)}", f"[ERROR] Message processing failed: {str(e)}"))
 
     def is_topic_active(self, topic: str, timeout: int = 60) -> bool:
         """
@@ -250,7 +258,7 @@ class EnhancedMQTTClient:
         }
 
         prefix = log_levels.get(level, "[UNKNOWN]")
-        print(f"{prefix} MQTT 日志: {buf}")
+        print(t(f"{prefix} MQTT 日志: {buf}", f"{prefix} MQTT log: {buf}"))
 
     def connect(self, timeout: int = 10):
         """建立连接"""
@@ -261,13 +269,13 @@ class EnhancedMQTTClient:
             self.client.loop_start()
             
             if not self._connect_event.wait(timeout):
-                raise ConnectionFailedError("连接超时")
+                raise ConnectionFailedError(t("连接超时", "Connection timed out"))
             
             if self._connection_error:
                 raise ConnectionFailedError(self._connection_error)
                 
         except Exception as e:
-            print(f"[ERROR] 连接失败: {str(e)}")
+            print(t(f"[ERROR] 连接失败: {str(e)}", f"[ERROR] Connection failed: {str(e)}"))
             raise ConnectionFailedError(str(e))
 
     def disconnect(self):
@@ -278,7 +286,7 @@ class EnhancedMQTTClient:
         # 清理客户端资源
         self.client.loop_stop()
         self.client.disconnect()
-        print("[INFO] 结束.")
+        print(t("[INFO] 结束.", "[INFO] Done."))
 
     def _start_reconnect(self):
         """启动自动重连"""
@@ -286,12 +294,12 @@ class EnhancedMQTTClient:
             return
 
         if self.reconnect_attempts > 0 and self._reconnect_count >= self.reconnect_attempts:
-            print("[ERROR] 达到最大重连次数")
+            print(t("[ERROR] 达到最大重连次数", "[ERROR] Maximum reconnect attempts reached"))
             return
 
         self._reconnect_count += 1
         delay = min(self.reconnect_delay * 2 ** self._reconnect_count, 300)
-        print(f"[INFO] {delay}秒后尝试第{self._reconnect_count}次重连...")
+        print(t(f"[INFO] {delay}秒后尝试第{self._reconnect_count}次重连...", f"[INFO] Reconnecting in {delay} seconds (attempt {self._reconnect_count})..."))
         
         # 使用可中断的等待
         if not self._stop_event.wait(delay):
@@ -307,33 +315,33 @@ class EnhancedMQTTClient:
             # 如果已连接，立即订阅
             result, mid = self.client.subscribe(topic, qos)
             if result != mqtt.MQTT_ERR_SUCCESS:
-                raise SubscribeFailedError(f"订阅失败: {mqtt.error_string(result)}")
-            print(f"[INFO] 成功订阅: {topic} (QoS {qos})")
+                raise SubscribeFailedError(t(f"订阅失败: {mqtt.error_string(result)}", f"Subscription failed: {mqtt.error_string(result)}"))
+            print(t(f"[INFO] 成功订阅: {topic} (QoS {qos})", f"[INFO] Subscribed: {topic} (QoS {qos})"))
         else:
-            print(f"[INFO] 注册话题预处理，将在连接成功后订阅: {topic}")
+            print(t(f"[INFO] 注册话题预处理，将在连接成功后订阅: {topic}", f"[INFO] Topic handler registered; will subscribe after connection: {topic}"))
 
     def publish(self, topic: str, payload: Any, qos: int = 0, retain: bool = False) -> Optional[mqtt.MQTTMessageInfo]:
         """发布消息"""
         if not self.is_connected:
             if self.auto_reconnect:
                 self.offline_queue.put((topic, payload))
-                print("[WARNING] 当前未连接，消息已加入离线队列")
+                print(t("[WARNING] 当前未连接，消息已加入离线队列", "[WARNING] Not connected; message added to offline queue"))
                 return None
-            raise PublishFailedError("未连接到MQTT服务器")
+            raise PublishFailedError(t("未连接到MQTT服务器", "Not connected to the MQTT server"))
 
         # JSON序列化
         if self.auto_json and isinstance(payload, (dict, list)):
             try:
                 payload = json.dumps(payload, ensure_ascii=False)
             except TypeError as e:
-                raise ValueError(f"JSON序列化失败: {str(e)}")
+                raise ValueError(t(f"JSON序列化失败: {str(e)}", f"JSON serialization failed: {str(e)}"))
 
         try:
             info = self.client.publish(topic, payload, qos=qos, retain=retain)
             if qos > 0:
                 info.wait_for_publish(timeout=5)
                 if not info.is_published():
-                    raise PublishFailedError("消息确认超时")
+                    raise PublishFailedError(t("消息确认超时", "Message acknowledgment timed out"))
             return info
         except Exception as e:
             raise PublishFailedError(str(e))
@@ -345,7 +353,7 @@ class EnhancedMQTTClient:
             try:
                 results.append(self.publish(topic, payload))
             except PublishFailedError as e:
-                print(f"[ERROR] 消息发布失败: {topic} - {str(e)}")
+                print(t(f"[ERROR] 消息发布失败: {topic} - {str(e)}", f"[ERROR] Failed to publish message: {topic} - {str(e)}"))
         return results
 
     def process_offline_queue(self):
@@ -354,7 +362,7 @@ class EnhancedMQTTClient:
             topic, payload = self.offline_queue.get()
             try:
                 self.publish(topic, payload)
-                print(f"[INFO] 成功发送离线消息: {topic}")
+                print(t(f"[INFO] 成功发送离线消息: {topic}", f"[INFO] Offline message sent: {topic}"))
             except PublishFailedError:
                 self.offline_queue.put((topic, payload))
                 break

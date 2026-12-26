@@ -4,6 +4,17 @@
 # @Update time :
 # @Description : Windows c/c++编译环境安装
 
+# 加载公共多语言支持库 Common_Lib/i18n.ps1
+$__i18nDir = $PSScriptRoot
+while ($__i18nDir -and -not (Test-Path (Join-Path $__i18nDir "Common_Lib\i18n.ps1"))) {
+    $__i18nDir = Split-Path $__i18nDir -Parent
+}
+if (-not $__i18nDir) {
+    Write-Host "[X] 找不到公共库 Common_Lib/i18n.ps1，请确认仓库文件完整。" -ForegroundColor Red
+    exit 1
+}
+. (Join-Path $__i18nDir "Common_Lib\i18n.ps1")
+Remove-Variable __i18nDir -ErrorAction SilentlyContinue
 
 $ErrorActionPreference = "Stop"
 
@@ -20,7 +31,7 @@ $InstallDir = "C:\Program Files\MinGW-w64"
 $TempDir = "$env:TEMP\MinGW-w64"
 $DownloadPath = "$TempDir\$FileName"
 
-Write-Host "=== MinGW-w64 Installer ===" -ForegroundColor Cyan
+Write-Host (T "=== MinGW-w64 安装程序 ===" "=== MinGW-w64 Installer ===") -ForegroundColor Cyan
 Write-Host ""
 
 # Create temp directory
@@ -30,29 +41,29 @@ if (!(Test-Path $TempDir)) {
 
 # Create install directory
 if (!(Test-Path $InstallDir)) {
-    Write-Host "Creating install directory: $InstallDir" -ForegroundColor Yellow
+    Write-Host (T "正在创建安装目录: $InstallDir" "Creating install directory: $InstallDir") -ForegroundColor Yellow
     New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
 }
 
 # Download file
 if (!(Test-Path $DownloadPath)) {
-    Write-Host "Downloading MinGW-w64 ..." -ForegroundColor Yellow
-    Write-Host "URL: $DownloadUrl" -ForegroundColor Gray
+    Write-Host (T "正在下载 MinGW-w64 ..." "Downloading MinGW-w64 ...") -ForegroundColor Yellow
+    Write-Host (T "下载地址: $DownloadUrl" "URL: $DownloadUrl") -ForegroundColor Gray
 
     try {
         Invoke-WebRequest -Uri $DownloadUrl -OutFile $DownloadPath -UseBasicParsing
-        Write-Host "Download completed!" -ForegroundColor Green
+        Write-Host (T "下载完成！" "Download completed!") -ForegroundColor Green
     } catch {
-        Write-Host "Download failed: $_" -ForegroundColor Red
+        Write-Host (T "下载失败: $_" "Download failed: $_") -ForegroundColor Red
         exit 1
     }
 } else {
-    Write-Host "File exists, skipping download: $DownloadPath" -ForegroundColor Gray
+    Write-Host (T "文件已存在，跳过下载: $DownloadPath" "File exists, skipping download: $DownloadPath") -ForegroundColor Gray
 }
 
 # Extract file
 Write-Host ""
-Write-Host "Extracting to: $InstallDir" -ForegroundColor Yellow
+Write-Host (T "正在解压到: $InstallDir" "Extracting to: $InstallDir") -ForegroundColor Yellow
 
 # Check for 7z
 $7zPath = $null
@@ -71,7 +82,7 @@ foreach ($path in $possible7zPaths) {
 }
 
 if ($7zPath) {
-    Write-Host "Using 7-Zip for extraction..." -ForegroundColor Gray
+    Write-Host (T "使用 7-Zip 解压..." "Using 7-Zip for extraction...") -ForegroundColor Gray
     & $7zPath x "$DownloadPath" -o"$InstallDir" -y | Out-Null
 
     # Handle nested directory structure (e.g., mingw64 folder inside)
@@ -81,7 +92,7 @@ if ($7zPath) {
         $nestedFolder = $topLevelDirs | Where-Object { $_.Name -notin @('bin', 'lib', 'include', 'x86_64-w64-mingw32') }
         if ($nestedFolder.Count -eq 1) {
             $nestedPath = $nestedFolder.FullName
-            Write-Host "Detected nested structure, flattening..." -ForegroundColor Gray
+            Write-Host (T "检测到嵌套目录结构，正在扁平化..." "Detected nested structure, flattening...") -ForegroundColor Gray
 
             # Move all contents from nested folder to install directory
             Get-ChildItem -Path $nestedPath | Move-Item -Destination $InstallDir -Force
@@ -89,13 +100,13 @@ if ($7zPath) {
         }
     }
 } else {
-    Write-Host "7-Zip not found, trying to install via winget..." -ForegroundColor Yellow
+    Write-Host (T "未找到 7-Zip，正在尝试通过 winget 安装..." "7-Zip not found, trying to install via winget...") -ForegroundColor Yellow
 
     try {
         # Check if winget is available
         $wingetPath = Get-Command winget -ErrorAction SilentlyContinue
         if ($wingetPath) {
-            Write-Host "Installing 7-Zip via winget..." -ForegroundColor Yellow
+            Write-Host (T "正在通过 winget 安装 7-Zip..." "Installing 7-Zip via winget...") -ForegroundColor Yellow
             winget install --id 7zip.7zip -e --silent --accept-package-agreements --accept-source-agreements
             Start-Sleep -Seconds 3
             $7zPath = "C:\Program Files\7-Zip\7z.exe"
@@ -103,27 +114,27 @@ if ($7zPath) {
             if (Test-Path $7zPath) {
                 & $7zPath x "$DownloadPath" -o"$InstallDir" -y | Out-Null
             } else {
-                throw "7-Zip installation via winget failed"
+                throw (T "通过 winget 安装 7-Zip 失败" "7-Zip installation via winget failed")
             }
         } else {
-            throw "winget not found"
+            throw (T "未找到 winget" "winget not found")
         }
     } catch {
-        Write-Host "Error: Failed to install 7-Zip" -ForegroundColor Red
-        Write-Host "Please install 7-Zip manually: https://www.7-zip.org/" -ForegroundColor Yellow
+        Write-Host (T "错误: 安装 7-Zip 失败" "Error: Failed to install 7-Zip") -ForegroundColor Red
+        Write-Host (T "请手动安装 7-Zip: https://www.7-zip.org/" "Please install 7-Zip manually: https://www.7-zip.org/") -ForegroundColor Yellow
         Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue
         exit 1
     }
 }
 
-Write-Host "Extraction completed!" -ForegroundColor Green
+Write-Host (T "解压完成！" "Extraction completed!") -ForegroundColor Green
 
 # Cleanup temp files
 Remove-Item -Path $TempDir -Recurse -Force -ErrorAction SilentlyContinue
 
 # Configure environment variables
 Write-Host ""
-Write-Host "Configuring environment variables..." -ForegroundColor Yellow
+Write-Host (T "正在配置环境变量..." "Configuring environment variables...") -ForegroundColor Yellow
 
 $MinGWbin = "$InstallDir\bin"
 if (Test-Path $MinGWbin) {
@@ -133,29 +144,29 @@ if (Test-Path $MinGWbin) {
     $currentPath = [Environment]::GetEnvironmentVariable("Path", "Machine")
     if ($currentPath -notlike "*$MinGWbin*") {
         [Environment]::SetEnvironmentVariable("Path", "$currentPath;$MinGWbin", "Machine")
-        Write-Host "Added $MinGWbin to system PATH" -ForegroundColor Green
+        Write-Host (T "已将 $MinGWbin 添加到系统 PATH" "Added $MinGWbin to system PATH") -ForegroundColor Green
     }
 
     # Verify installation
     Write-Host ""
-    Write-Host "Verifying installation..." -ForegroundColor Yellow
+    Write-Host (T "正在验证安装..." "Verifying installation...") -ForegroundColor Yellow
     $gppExePath = "$MinGWbin\g++.exe"
     if (Test-Path $gppExePath) {
         $gppVersion = & $gppExePath --version | Select-Object -First 1
-        Write-Host "Installation successful!" -ForegroundColor Green
-        Write-Host "g++ version: $gppVersion" -ForegroundColor Gray
+        Write-Host (T "安装成功！" "Installation successful!") -ForegroundColor Green
+        Write-Host (T "g++ 版本: $gppVersion" "g++ version: $gppVersion") -ForegroundColor Gray
     }
 
     $gccExePath = "$MinGWbin\gcc.exe"
     if (Test-Path $gccExePath) {
         $gccVersion = & $gccExePath --version | Select-Object -First 1
-        Write-Host "gcc version: $gccVersion" -ForegroundColor Gray
+        Write-Host (T "gcc 版本: $gccVersion" "gcc version: $gccVersion") -ForegroundColor Gray
     }
 } else {
-    Write-Host "Warning: bin directory not found, please check extraction result" -ForegroundColor Yellow
+    Write-Host (T "警告: 未找到 bin 目录，请检查解压结果" "Warning: bin directory not found, please check extraction result") -ForegroundColor Yellow
 }
 
 Write-Host ""
-Write-Host "=== Installation Complete ===" -ForegroundColor Cyan
-Write-Host "Install directory: $InstallDir" -ForegroundColor White
-Write-Host "Please restart terminal or reopen PowerShell for PATH to take effect" -ForegroundColor Yellow
+Write-Host (T "=== 安装完成 ===" "=== Installation Complete ===") -ForegroundColor Cyan
+Write-Host (T "安装目录: $InstallDir" "Install directory: $InstallDir") -ForegroundColor White
+Write-Host (T "请重启终端或重新打开 PowerShell 使 PATH 生效" "Please restart terminal or reopen PowerShell for PATH to take effect") -ForegroundColor Yellow

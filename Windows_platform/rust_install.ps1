@@ -5,6 +5,19 @@
 # @Update time : 2026-11-09
 # @Description : Rust 语言安装脚本 - 使用 rustup 官方工具链安装（Windows 版）
 
+# 加载公共多语言支持库 Common_Lib/i18n.ps1
+$__i18nDir = $PSScriptRoot
+while ($__i18nDir -and -not (Test-Path (Join-Path $__i18nDir "Common_Lib\i18n.ps1"))) {
+    $__i18nDir = Split-Path $__i18nDir -Parent
+}
+if (-not $__i18nDir) {
+    Write-Host "[X] 找不到公共库 Common_Lib/i18n.ps1，请确认仓库文件完整。" -ForegroundColor Red
+    exit 1
+}
+. (Join-Path $__i18nDir "Common_Lib\i18n.ps1")
+Remove-Variable __i18nDir -ErrorAction SilentlyContinue
+
+
 <#
 .SYNOPSIS
     在 Windows 上使用 rustup 官方安装器安装 Rust 语言环境
@@ -59,7 +72,7 @@ if ($env:PROCESSOR_ARCHITEW6432) { $script:Arch = $env:PROCESSOR_ARCHITEW6432 }
 switch ($script:Arch) {
     'AMD64' { $script:RustupTarget = 'x86_64-pc-windows-msvc';   break }
     'ARM64' { $script:RustupTarget = 'aarch64-pc-windows-msvc';  break }
-    default { Write-Host "[ERROR]   不支持的架构: $script:Arch" -ForegroundColor Red; exit 1 }
+    default { Write-Host (T "[ERROR]   不支持的架构: $script:Arch" "[ERROR]   Unsupported architecture: $script:Arch") -ForegroundColor Red; exit 1 }
 }
 
 # ============================================================
@@ -110,7 +123,7 @@ function Write-Err     { Write-Host "[ERROR]   $args" -ForegroundColor Red }
 # ============================================================
 function Show-Help {
     $name = Split-Path -Leaf $PSCommandPath
-    Write-Host @"
+    $zhText = @"
 用法: .\$name [-Toolchain <stable|beta|nightly|版本号>] [选项]
 
 选项:
@@ -130,6 +143,27 @@ function Show-Help {
     rsproxy RUSTUP_DIST_SERVER = https://rsproxy.cn
             RUSTUP_UPDATE_ROOT = https://rsproxy.cn/rustup
 "@
+    $enText = @"
+Usage: .\$name [-Toolchain <stable|beta|nightly|version>] [options]
+
+Options:
+    -Toolchain <ver>       Toolchain to install (default: stable)
+    -Profile <type>        Installation profile: minimal/default/complete (default: default)
+    -Mirror <source>       rustup download source: official/rsproxy/ustc/tuna/auto (default: auto)
+    -NoProxy               Do not configure cargo China mirror
+    -Yes                   Skip confirmation prompt
+    -DryRun                Preview only
+    -Help                  Show this help
+
+Mirror paths follow each mirror site's official documentation:
+    USTC    RUSTUP_DIST_SERVER = https://mirrors.ustc.edu.cn/rust-static
+            RUSTUP_UPDATE_ROOT = https://mirrors.ustc.edu.cn/rust-static/rustup
+    TUNA    RUSTUP_DIST_SERVER = https://mirrors.tuna.tsinghua.edu.cn/rustup
+            RUSTUP_UPDATE_ROOT = https://mirrors.tuna.tsinghua.edu.cn/rustup/rustup
+    rsproxy RUSTUP_DIST_SERVER = https://rsproxy.cn
+            RUSTUP_UPDATE_ROOT = https://rsproxy.cn/rustup
+"@
+    Write-Host (T $zhText $enText)
 }
 
 # ============================================================
@@ -174,13 +208,13 @@ function Test-MirrorAvailable {
 
     $initUrl = "$($cfg.init)/dist/$($script:RustupTarget)/rustup-init.exe"
     if (-not (Test-Url $initUrl)) {
-        Write-Warn "  [$Name] rustup-init.exe 不可达: $initUrl"
+        Write-Warn (T "  [$Name] rustup-init.exe 不可达: $initUrl" "  [$Name] rustup-init.exe unreachable: $initUrl")
         return $false
     }
 
     $channelUrl = "$($cfg.dist)/dist/channel-rust-stable.toml"
     if (-not (Test-Url $channelUrl)) {
-        Write-Warn "  [$Name] 缺少 stable 频道元数据: $channelUrl"
+        Write-Warn (T "  [$Name] 缺少 stable 频道元数据: $channelUrl" "  [$Name] missing stable channel metadata: $channelUrl")
         return $false
     }
 
@@ -189,11 +223,11 @@ function Test-MirrorAvailable {
 
 function Select-Mirror {
     if ($Mirror -eq 'auto') {
-        Write-Info "自动探测可用国内镜像源（校验 rustup-init + channel-rust-stable）..."
+        Write-Info (T "自动探测可用国内镜像源（校验 rustup-init + channel-rust-stable）..." "Auto-detecting available China mirrors (checking rustup-init + channel-rust-stable)...")
         foreach ($c in @('ustc', 'tuna', 'rsproxy')) {
-            Write-Info "测试镜像: $c"
+            Write-Info (T "测试镜像: $c" "Testing mirror: $c")
             if (Test-MirrorAvailable $c) {
-                Write-Success "已选择可用镜像: $c"
+                Write-Success (T "已选择可用镜像: $c" "Selected available mirror: $c")
                 Write-Info "  RUSTUP_DIST_SERVER = $($script:MirrorUrl[$c].dist)"
                 Write-Info "  RUSTUP_UPDATE_ROOT = $($script:MirrorUrl[$c].update)"
                 $script:Cfg = $script:MirrorUrl[$c]
@@ -201,13 +235,13 @@ function Select-Mirror {
                 return
             }
         }
-        Write-Warn "所有国内镜像均不可用，回退官方源"
+        Write-Warn (T "所有国内镜像均不可用，回退官方源" "All China mirrors are unavailable; falling back to official source")
         $script:Cfg = $script:MirrorUrl['official']
         $script:EffectiveMirror = 'official'
     } else {
         $script:Cfg = $script:MirrorUrl[$Mirror]
         $script:EffectiveMirror = $Mirror
-        Write-Info "使用镜像: $Mirror"
+        Write-Info (T "使用镜像: $Mirror" "Using mirror: $Mirror")
         Write-Info "  RUSTUP_DIST_SERVER = $($script:Cfg.dist)"
         Write-Info "  RUSTUP_UPDATE_ROOT = $($script:Cfg.update)"
     }
@@ -217,15 +251,15 @@ function Select-Mirror {
 # 预检查
 # ============================================================
 function Preflight-Check {
-    Write-Info "开始预检查..."
+    Write-Info (T "开始预检查..." "Starting preflight check...")
 
     if ($PSVersionTable.PSVersion.Major -lt 5) {
-        Write-Err "PowerShell 版本过低，请使用 5.1 及以上版本"
+        Write-Err (T "PowerShell 版本过低，请使用 5.1 及以上版本" "PowerShell version is too old; please use 5.1 or later")
         exit 1
     }
 
     if ($script:Toolchain -notmatch '^(stable|beta|nightly|\d+\.\d+(\.\d+)?)$') {
-        Write-Err "无效的工具链: $($script:Toolchain)"
+        Write-Err (T "无效的工具链: $($script:Toolchain)" "Invalid toolchain: $($script:Toolchain)")
         exit 1
     }
 
@@ -242,32 +276,32 @@ function Preflight-Check {
 
     if ($existingRustup) {
         $installedVer = (& $existingRustup --version 2>$null | Select-Object -First 1)
-        Write-Warn "检测到已安装的 Rust: $installedVer ($existingRustup)"
+        Write-Warn (T "检测到已安装的 Rust: $installedVer ($existingRustup)" "Existing Rust detected: $installedVer ($existingRustup)")
 
         if ($DryRun) {
-            Write-Warn "[DRY-RUN] 真实运行时会询问是否重新安装"
+            Write-Warn (T "[DRY-RUN] 真实运行时会询问是否重新安装" "[DRY-RUN] A real run would ask whether to reinstall")
             return
         }
         if (-not $Yes) {
-            $answer = Read-Host '是否重新安装? [y/N]'
+            $answer = Read-Host (T "是否重新安装? [y/N]" "Reinstall? [y/N]")
             if ($answer -notmatch '^[Yy]$') {
-                Write-Info '已取消，保留现有安装'
-                Write-Info "如需升级现有工具链: rustup update $($script:Toolchain)"
+                Write-Info (T "已取消，保留现有安装" "Cancelled; keeping the existing installation")
+                Write-Info (T "如需升级现有工具链: rustup update $($script:Toolchain)" "To upgrade the existing toolchain: rustup update $($script:Toolchain)")
                 exit 0
             }
         } else {
-            Write-Info "检测到 -Yes 参数，直接重新安装"
+            Write-Info (T "检测到 -Yes 参数，直接重新安装" "-Yes specified; reinstalling directly")
         }
     }
 
-    Write-Success "预检查通过"
+    Write-Success (T "预检查通过" "Preflight check passed")
 }
 
 # ============================================================
 # 安装计划
 # ============================================================
 function Show-Plan {
-    Write-Host @"
+    $zhText = @"
 ========================================
 Rust 安装计划
 ========================================
@@ -281,21 +315,37 @@ rustup-init 下载:   $($script:Cfg.init)/dist/$($script:RustupTarget)/rustup-in
 配置 cargo 镜像:    $($script:ConfigProxy -and $script:Cfg.cargo -ne '')
 模拟运行:          $DryRun
 ========================================
-"@ -ForegroundColor Gray
+"@
+    $enText = @"
+========================================
+Rust Installation Plan
+========================================
+Toolchain:         $($script:Toolchain) (profile: $Profile)
+Architecture:      $($script:Arch) ($($script:RustupTarget))
+Install location:  $($script:CargoHome) (rustup: $($script:RustupHome))
+Download source:   $($script:EffectiveMirror)
+RUSTUP_DIST_SERVER: $($script:Cfg.dist)
+RUSTUP_UPDATE_ROOT: $($script:Cfg.update)
+rustup-init URL:   $($script:Cfg.init)/dist/$($script:RustupTarget)/rustup-init.exe
+Configure cargo mirror: $($script:ConfigProxy -and $script:Cfg.cargo -ne '')
+Dry run:           $DryRun
+========================================
+"@
+    Write-Host (T $zhText $enText) -ForegroundColor Gray
 }
 
 # ============================================================
 # 下载 rustup-init.exe
 # ============================================================
 function Invoke-DownloadRustupInit {
-    Write-Info "下载 rustup-init.exe ($($script:RustupTarget))..."
+    Write-Info (T "下载 rustup-init.exe ($($script:RustupTarget))..." "Downloading rustup-init.exe ($($script:RustupTarget))...")
 
     if (-not (Test-Path $script:TempDir)) {
         New-Item -ItemType Directory -Path $script:TempDir -Force | Out-Null
     }
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 下载: $($script:Cfg.init)/dist/$($script:RustupTarget)/rustup-init.exe" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 下载: $($script:Cfg.init)/dist/$($script:RustupTarget)/rustup-init.exe" "[DRY-RUN] Download: $($script:Cfg.init)/dist/$($script:RustupTarget)/rustup-init.exe") -ForegroundColor Yellow
         return
     }
 
@@ -325,7 +375,7 @@ function Invoke-DownloadRustupInit {
     $ok = $false
     foreach ($c in $candidates) {
         $url = "$($c.init)/dist/$($script:RustupTarget)/rustup-init.exe"
-        Write-Info "尝试下载: $url"
+        Write-Info (T "尝试下载: $url" "Trying download: $url")
         if (Invoke-Download -Url $url -OutFile $exePath) {
             $script:Cfg = @{
                 init   = $c.init
@@ -336,23 +386,23 @@ function Invoke-DownloadRustupInit {
             $ok = $true
             break
         }
-        Write-Warn "下载失败，尝试下一个源..."
+        Write-Warn (T "下载失败，尝试下一个源..." "Download failed; trying next source...")
         if (Test-Path $exePath) { Remove-Item $exePath -Force -ErrorAction SilentlyContinue }
     }
 
     if (-not $ok) {
-        Write-Err "所有源下载均失败，请检查网络连接"
+        Write-Err (T "所有源下载均失败，请检查网络连接" "All download sources failed; please check your network connection")
         exit 1
     }
 
-    Write-Success "下载完成: $exePath (来自 $($script:Cfg.init))"
+    Write-Success (T "下载完成: $exePath (来自 $($script:Cfg.init))" "Download complete: $exePath (from $($script:Cfg.init))")
 }
 
 # ============================================================
 # 安装 Rust（镜像失败自动回退官方源）
 # ============================================================
 function Invoke-InstallRust {
-    Write-Info "安装 Rust 工具链 $($script:Toolchain) (profile: $Profile)..."
+    Write-Info (T "安装 Rust 工具链 $($script:Toolchain) (profile: $Profile)..." "Installing Rust toolchain $($script:Toolchain) (profile: $Profile)...")
 
     $exePath = Join-Path $script:TempDir 'rustup-init.exe'
     if ($DryRun) {
@@ -376,13 +426,13 @@ function Invoke-InstallRust {
     }
 
     if ($exitCode -eq 0) {
-        Write-Success "Rust 安装完成"
+        Write-Success (T "Rust 安装完成" "Rust installation complete")
         return
     }
 
     $errText = $output -join "`n"
     if ($errText -match 'no release found' -and $script:EffectiveMirror -ne 'official') {
-        Write-Warn "镜像 $($script:EffectiveMirror) 仍缺少 stable 频道，回退官方源重试..."
+        Write-Warn (T "镜像 $($script:EffectiveMirror) 仍缺少 stable 频道，回退官方源重试..." "Mirror $($script:EffectiveMirror) still lacks the stable channel; retrying with official source...")
 
         $off = $script:MirrorUrl['official']
         $env:RUSTUP_DIST_SERVER = $off.dist
@@ -399,18 +449,18 @@ function Invoke-InstallRust {
         }
 
         if ($retryExitCode -ne 0) {
-            Write-Err "官方源安装仍然失败 (退出码 $retryExitCode)"
+            Write-Err (T "官方源安装仍然失败 (退出码 $retryExitCode)" "Official source installation still failed (exit code $retryExitCode)")
             exit 1
         }
 
         $script:Cfg.cargo = ''
-        Write-Success "已通过官方源完成 Rust 安装"
-        Write-Info "cargo 国内镜像已临时禁用"
+        Write-Success (T "已通过官方源完成 Rust 安装" "Rust installed via official source")
+        Write-Info (T "cargo 国内镜像已临时禁用" "cargo China mirror temporarily disabled")
         return
     }
 
-    Write-Err "安装失败 (退出码 $exitCode)，请查看上方错误信息"
-    Write-Info "可尝试: .\$($MyInvocation.MyCommand.Name) -Mirror official"
+    Write-Err (T "安装失败 (退出码 $exitCode)，请查看上方错误信息" "Installation failed (exit code $exitCode); see error output above")
+    Write-Info (T "可尝试: .\$($MyInvocation.MyCommand.Name) -Mirror official" "Try: .\$($MyInvocation.MyCommand.Name) -Mirror official")
     exit 1
 }
 
@@ -418,27 +468,27 @@ function Invoke-InstallRust {
 # 环境变量
 # ============================================================
 function Set-RustEnvironment {
-    Write-Info "配置环境变量..."
+    Write-Info (T "配置环境变量..." "Configuring environment variables...")
     $cargoEnvPs1 = Join-Path $script:CargoHome 'env.ps1'
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 加载: $cargoEnvPs1" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 加载: $cargoEnvPs1" "[DRY-RUN] Load: $cargoEnvPs1") -ForegroundColor Yellow
         return
     }
 
     if (Test-Path $cargoEnvPs1) {
         & $cargoEnvPs1
-        Write-Success "已加载环境变量: $cargoEnvPs1"
+        Write-Success (T "已加载环境变量: $cargoEnvPs1" "Environment variables loaded: $cargoEnvPs1")
     } else {
-        Write-Warn "未找到 $cargoEnvPs1"
+        Write-Warn (T "未找到 $cargoEnvPs1" "Not found: $cargoEnvPs1")
     }
 
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $cargoBin = Join-Path $script:CargoHome 'bin'
     if ($userPath -notlike "*$cargoBin*") {
         [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $cargoBin), 'User')
-        Write-Success "已将 $cargoBin 加入用户 PATH"
+        Write-Success (T "已将 $cargoBin 加入用户 PATH" "Added $cargoBin to user PATH")
     } else {
-        Write-Success "$cargoBin 已在用户 PATH 中"
+        Write-Success (T "$cargoBin 已在用户 PATH 中" "$cargoBin is already in user PATH")
     }
 }
 
@@ -447,19 +497,19 @@ function Set-RustEnvironment {
 # ============================================================
 function Set-CargoMirror {
     if ($NoProxy -or [string]::IsNullOrEmpty($script:Cfg.cargo)) {
-        Write-Info "跳过 cargo 国内镜像配置"
+        Write-Info (T "跳过 cargo 国内镜像配置" "Skipping cargo China mirror configuration")
         return
     }
 
     $configFile = Join-Path $script:CargoHome 'config.toml'
-    Write-Info "配置 cargo 国内镜像 ($($script:EffectiveMirror)): $($script:Cfg.cargo)"
+    Write-Info (T "配置 cargo 国内镜像 ($($script:EffectiveMirror)): $($script:Cfg.cargo)" "Configuring cargo China mirror ($($script:EffectiveMirror)): $($script:Cfg.cargo)")
 
     if (-not (Test-Path $script:CargoHome)) {
         New-Item -ItemType Directory -Path $script:CargoHome -Force | Out-Null
     }
 
     if ($DryRun) {
-        Write-Host "[DRY-RUN] 写入 ${configFile}:" -ForegroundColor Yellow
+        Write-Host (T "[DRY-RUN] 写入 ${configFile}:" "[DRY-RUN] Write ${configFile}:") -ForegroundColor Yellow
         Write-Host "  [source.crates-io]" -ForegroundColor Yellow
         Write-Host "  replace-with = 'mirror'" -ForegroundColor Yellow
         Write-Host "  [source.mirror]" -ForegroundColor Yellow
@@ -469,7 +519,7 @@ function Set-CargoMirror {
 
     if ((Test-Path $configFile) -and (Select-String -Path $configFile -Pattern '\[source\.crates-io\]' -Quiet) -and -not (Test-Path "$configFile.bak")) {
         Copy-Item $configFile "$configFile.bak"
-        Write-Warn "已备份原配置文件到 $configFile.bak"
+        Write-Warn (T "已备份原配置文件到 $configFile.bak" "Backed up original config to $configFile.bak")
     }
 
     if (Test-Path $configFile) {
@@ -487,14 +537,14 @@ replace-with = 'mirror'
 registry = "$($script:Cfg.cargo)"
 "@ | Add-Content $configFile -Encoding UTF8
 
-    Write-Success "cargo 镜像配置完成: $configFile"
+    Write-Success (T "cargo 镜像配置完成: $configFile" "cargo mirror configured: $configFile")
 }
 
 # ============================================================
 # 验证
 # ============================================================
 function Test-RustInstallation {
-    Write-Info "验证安装..."
+    Write-Info (T "验证安装..." "Verifying installation...")
 
     if ($DryRun) {
         Write-Host "[DRY-RUN] rustc --version / cargo --version / rustup --version" -ForegroundColor Yellow
@@ -507,14 +557,14 @@ function Test-RustInstallation {
     $rustup = Join-Path $cargoBin 'rustup.exe'
 
     if (-not (Test-Path $rustc)) {
-        Write-Err "rustc 验证失败，请检查安装"
+        Write-Err (T "rustc 验证失败，请检查安装" "rustc verification failed; please check the installation")
         exit 1
     }
 
-    Write-Success "rustc 版本: $(& $rustc --version)"
-    Write-Success "cargo 版本: $(& $cargo --version)"
-    Write-Success "rustup 版本: $(& $rustup --version)"
-    Write-Info "已安装工具链: $(& $rustup toolchain list | Out-String)"
+    Write-Success (T "rustc 版本: $(& $rustc --version)" "rustc version: $(& $rustc --version)")
+    Write-Success (T "cargo 版本: $(& $cargo --version)" "cargo version: $(& $cargo --version)")
+    Write-Success (T "rustup 版本: $(& $rustup --version)" "rustup version: $(& $rustup --version)")
+    Write-Info (T "已安装工具链: $(& $rustup toolchain list | Out-String)" "Installed toolchains: $(& $rustup toolchain list | Out-String)")
 }
 
 # ============================================================
@@ -523,10 +573,10 @@ function Test-RustInstallation {
 function Remove-TempDir {
     if (Test-Path $script:TempDir) {
         if ($DryRun) {
-            Write-Host "[DRY-RUN] 清理: $($script:TempDir)" -ForegroundColor Yellow
+            Write-Host (T "[DRY-RUN] 清理: $($script:TempDir)" "[DRY-RUN] Clean: $($script:TempDir)") -ForegroundColor Yellow
         } else {
             Remove-Item $script:TempDir -Recurse -Force -ErrorAction SilentlyContinue
-            Write-Info "临时文件已清理"
+            Write-Info (T "临时文件已清理" "Temporary files cleaned")
         }
     }
 }
@@ -540,7 +590,7 @@ function Main {
     if ($Help) { Show-Help; exit 0 }
 
     Write-Host "========================================" -ForegroundColor Blue
-    Write-Host "   Rust 语言安装脚本 (rustup 官方工具链)" -ForegroundColor Blue
+    Write-Host (T "   Rust 语言安装脚本 (rustup 官方工具链)" "   Rust Language Installer (Official rustup Toolchain)") -ForegroundColor Blue
     Write-Host "========================================" -ForegroundColor Blue
     Write-Host ""
 
@@ -549,7 +599,7 @@ function Main {
         Show-Plan
 
         if ($DryRun) {
-            Write-Info "模拟运行模式，不执行实际操作"
+            Write-Info (T "模拟运行模式，不执行实际操作" "Dry-run mode; no changes will be made")
             Write-Host ""
         }
 
@@ -564,15 +614,15 @@ function Main {
 
     Write-Host ""
     Write-Host "========================================" -ForegroundColor Green
-    Write-Host "     安装完成！"                        -ForegroundColor Green
+    Write-Host (T "     安装完成！" "     Installation Complete!")                        -ForegroundColor Green
     Write-Host "========================================" -ForegroundColor Green
     Write-Host ""
-    Write-Host "请关闭当前 PowerShell 窗口后重新打开，使环境变量立即生效:" -ForegroundColor Yellow
-    Write-Host "  验证: rustc --version && cargo --version" -ForegroundColor Yellow
+    Write-Host (T "请关闭当前 PowerShell 窗口后重新打开，使环境变量立即生效:" "Close and reopen this PowerShell window for the environment variables to take effect:") -ForegroundColor Yellow
+    Write-Host (T "  验证: rustc --version && cargo --version" "  Verify: rustc --version && cargo --version") -ForegroundColor Yellow
     Write-Host ""
-    Write-Host "常用命令:" -ForegroundColor Yellow
-    Write-Host "  rustup update                升级工具链" -ForegroundColor Yellow
-    Write-Host "  rustup self uninstall        卸载 Rust" -ForegroundColor Yellow
+    Write-Host (T "常用命令:" "Common commands:") -ForegroundColor Yellow
+    Write-Host (T "  rustup update                升级工具链" "  rustup update                Update toolchain") -ForegroundColor Yellow
+    Write-Host (T "  rustup self uninstall        卸载 Rust" "  rustup self uninstall        Uninstall Rust") -ForegroundColor Yellow
 }
 
 Main

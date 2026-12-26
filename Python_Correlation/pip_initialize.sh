@@ -7,6 +7,18 @@
 # @Description : Python pip 初始化脚本
 
 
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
+
 need_sudo() {
     if [ "$EUID" -eq 0 ]; then
         echo ""
@@ -19,13 +31,13 @@ need_sudo() {
 
 # 镜像源列表（统一格式：URL|名称）
 MIRRORS=(
-    "https://pypi.tuna.tsinghua.edu.cn/simple|清华源"
-    "https://mirrors.aliyun.com/pypi/simple/|阿里云"
-    "https://pypi.douban.com/simple/|豆瓣"
-    "https://pypi.mirrors.ustc.edu.cn/simple/|中科大"
-    "https://mirrors.cloud.tencent.com/pypi/simple/|腾讯云"
-    "https://mirrors.huaweicloud.com/repository/pypi/simple|华为云"
-    "https://pypi.org/simple|官方源"
+    "https://pypi.tuna.tsinghua.edu.cn/simple|$(t "清华源" "Tsinghua")"
+    "https://mirrors.aliyun.com/pypi/simple/|$(t "阿里云" "Aliyun")"
+    "https://pypi.douban.com/simple/|$(t "豆瓣" "Douban")"
+    "https://pypi.mirrors.ustc.edu.cn/simple/|$(t "中科大" "USTC")"
+    "https://mirrors.cloud.tencent.com/pypi/simple/|$(t "腾讯云" "Tencent Cloud")"
+    "https://mirrors.huaweicloud.com/repository/pypi/simple|$(t "华为云" "Huawei Cloud")"
+    "https://pypi.org/simple|$(t "官方源" "Official")"
 )
 
 # 检测包管理器
@@ -37,7 +49,7 @@ detect_pkg_mgr() {
     elif command -v yum >/dev/null 2>&1; then
         PKG_MGR="yum"
     else
-        echo "错误: 未检测到支持的包管理器 (apt/yum/dnf)"
+        echo "$(t "错误: 未检测到支持的包管理器 (apt/yum/dnf)" "Error: no supported package manager detected (apt/yum/dnf)")"
         exit 1
     fi
 }
@@ -45,36 +57,36 @@ detect_pkg_mgr() {
 # 选择镜像源（默认华为源）
 select_mirror() {
     echo ""
-    echo "可用镜像源:"
+    echo "$(t "可用镜像源:" "Available mirrors:")"
     for i in "${!MIRRORS[@]}"; do
         name="${MIRRORS[$i]##*|}"
         echo "  $((i+1)). $name"
     done
     echo ""
 
-    read -p "请选择镜像源编号 [默认: 6 华为云]: " choice
+    read -p "$(t "请选择镜像源编号 [默认: 6 华为云]: " "Select mirror index [default: 6 Huawei Cloud]: ")" choice
     choice=${choice:-6}
 
     if ! [[ "$choice" =~ ^[0-9]+$ ]] || [ "$choice" -lt 1 ] || [ "$choice" -gt "${#MIRRORS[@]}" ]; then
-        echo "警告: 无效选择，使用默认源（华为云）"
+        echo "$(t "警告: 无效选择，使用默认源（华为云）" "Warning: invalid choice, using default mirror (Huawei Cloud)")"
         choice=6
     fi
 
     SELECTED="${MIRRORS[$((choice-1))]}"
     MIRROR_URL="${SELECTED%%|*}"
     MIRROR_NAME="${SELECTED##*|}"
-    echo "已选择: $MIRROR_NAME"
+    echo "$(t "已选择: $MIRROR_NAME" "Selected: $MIRROR_NAME")"
 }
 
 # 安装 Python/pip
 install_pip() {
-    echo "安装 Python 3 和 pip..."
+    echo "$(t "安装 Python 3 和 pip..." "Installing Python 3 and pip...")"
     SUDO_CMD=$(need_sudo)
 
     # CentOS 7 特殊处理: 安装 EPEL
     if [ "$PKG_MGR" = "yum" ] && [ -f /etc/redhat-release ] && grep -q "release 7" /etc/redhat-release; then
         if ! rpm -q epel-release >/dev/null 2>&1; then
-            echo "安装 EPEL 仓库 (CentOS 7)..."
+            echo "$(t "安装 EPEL 仓库 (CentOS 7)..." "Installing EPEL repository (CentOS 7)...")"
             ${SUDO_CMD} yum install -y epel-release
         fi
     fi
@@ -92,7 +104,7 @@ install_pip() {
     # 升级 pip（用户级，无需 sudo）
     if ! command -v pip3 >/dev/null 2>&1; then
         python3 -m ensurepip --upgrade --user >/dev/null 2>&1 || {
-            echo "错误: pip 安装失败"
+            echo "$(t "错误: pip 安装失败" "Error: pip installation failed")"
             exit 1
         }
         export PATH="$HOME/.local/bin:$PATH"
@@ -100,12 +112,12 @@ install_pip() {
 
     pip3 install --upgrade pip 
     PIP_VERSION=$(pip3 --version | awk '{print $2}')
-    echo "pip $PIP_VERSION 已就绪"
+    echo "$(t "pip $PIP_VERSION 已就绪" "pip $PIP_VERSION is ready")"
 }
 
 # 配置镜像源
 configure_pip() {
-    echo "配置 pip 镜像源..."
+    echo "$(t "配置 pip 镜像源..." "Configuring pip mirror...")"
 
     # 确定配置路径
     if [ "$(uname)" = "Linux" ]; then
@@ -116,12 +128,12 @@ configure_pip() {
         CONFIG_DIR="$HOME/Library/Application Support/pip"
         CONFIG_FILE="$CONFIG_DIR/pip.conf"
     else
-        echo "错误: 不支持的操作系统"
+        echo "$(t "错误: 不支持的操作系统" "Error: unsupported operating system")"
         exit 1
     fi
 
     # 备份
-    [ -f "$CONFIG_FILE" ] && cp "$CONFIG_FILE" "${CONFIG_FILE}.bak" && echo "已备份原有配置"
+    [ -f "$CONFIG_FILE" ] && cp "$CONFIG_FILE" "${CONFIG_FILE}.bak" && echo "$(t "已备份原有配置" "Original configuration backed up")"
 
     # 创建目录
     mkdir -p "$(dirname "$CONFIG_FILE")"
@@ -142,16 +154,16 @@ trusted-host = $TRUSTED_HOST
 EOF
 
     chmod 600 "$CONFIG_FILE" 2>/dev/null || true
-    echo "镜像源配置完成: $MIRROR_NAME"
+    echo "$(t "镜像源配置完成: $MIRROR_NAME" "Mirror configuration complete: $MIRROR_NAME")"
 }
 
 # 验证配置
 verify() {
-    echo "验证配置..."
+    echo "$(t "验证配置..." "Verifying configuration...")"
     if timeout 10 pip3 install six --dry-run >/dev/null 2>&1; then
-        echo "镜像源连接正常"
+        echo "$(t "镜像源连接正常" "Mirror connection is working")"
     else
-        echo "镜像源连接较慢（可正常使用）"
+        echo "$(t "镜像源连接较慢（可正常使用）" "Mirror connection is slow (still usable)")"
     fi
 }
 
@@ -159,7 +171,7 @@ verify() {
 main() {
     echo ""
     echo "=========================================="
-    echo "pip 初始化配置工具（默认华为源）"
+    echo "$(t "pip 初始化配置工具（默认华为源）" "pip Initialization and Configuration Tool (default: Huawei Cloud)")"
     echo "=========================================="
 
     detect_pkg_mgr
@@ -169,13 +181,13 @@ main() {
     verify
 
     echo ""
-    echo "使用技巧:"
-    echo "  • 临时换源: pip3 install 包名 -i 源地址"
-    echo "  • 查看配置: pip3 config list"
-    echo "  • 恢复官方源: rm -f ~/.config/pip/pip.conf ~/.pip/pip.conf"
+    echo "$(t "使用技巧:" "Tips:")"
+    echo "$(t "  • 临时换源: pip3 install 包名 -i 源地址" "  • Use a mirror temporarily: pip3 install PACKAGE -i MIRROR_URL")"
+    echo "$(t "  • 查看配置: pip3 config list" "  • View configuration: pip3 config list")"
+    echo "$(t "  • 恢复官方源: rm -f ~/.config/pip/pip.conf ~/.pip/pip.conf" "  • Restore official PyPI: rm -f ~/.config/pip/pip.conf ~/.pip/pip.conf")"
     echo ""
     echo "=========================================="
-    echo "配置完成"
+    echo "$(t "配置完成" "Configuration complete")"
     echo "=========================================="
 }
 

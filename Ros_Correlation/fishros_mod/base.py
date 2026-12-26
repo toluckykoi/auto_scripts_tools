@@ -6,13 +6,20 @@ import time
 import subprocess
 import locale
 from queue import Queue
+import os as _os
+import sys as _sys
+_p = _os.path.dirname(_os.path.abspath(__file__))
+while _p != _os.path.dirname(_p) and not _os.path.isdir(_os.path.join(_p, 'Common_Lib')):
+    _p = _os.path.dirname(_p)
+_sys.path.insert(0, _os.path.join(_p, 'Common_Lib'))
+from i18n import t
 #TODO try import! failed skip
 have_yaml_module = False
 try:
     import yaml
     have_yaml_module = True
 except:
-    print('WARN:No Yaml Module!')
+    print(t('警告:未安装 PyYAML 模块!', 'WARN:No Yaml Module!'))
 
 encoding = locale.getpreferredencoding()
 encoding_utf8 = encoding.find("UTF")>-1
@@ -913,8 +920,8 @@ class CmdTask(Task):
 
         if sub.poll()==None:
             sub.kill()
-            print("\033[31mTimeOut!:{}".format(timeout))
-            return None,'','运行超时:请切换网络后重试'
+            print("\033[31m{}".format(t("运行超时!:{}", "TimeOut!: {}").format(timeout)))
+            return None,'',t('运行超时:请切换网络后重试','Timeout: please switch network and try again')
 
         code = sub.returncode
         msg = 'code:{}'.format(code)
@@ -958,7 +965,7 @@ class ChooseTask(Task):
                 count += 1
         else:
             dic = data
-        dic[0]="quit"
+        dic[0]=t("退出","quit")
         # 0 quit
         choose = -1 
         for key in dic:
@@ -970,9 +977,9 @@ class ChooseTask(Task):
         while True:
             if choose_item:
                 choose = str(choose_item['choose'])
-                print("为您从配置文件找到默认选项：",choose_item)
+                print(t("为您从配置文件找到默认选项：","Default option found in config file:"),choose_item)
             else:
-                choose = input("请输入[]内的数字以选择: ")
+                choose = input(t("请输入[]内的数字以选择: ","Please enter the number in [] to select: "))
                 choose_item = None
             # Input From Queue
             if choose.isdecimal() :
@@ -984,7 +991,7 @@ class ChooseTask(Task):
         return choose,dic[choose]
 
     def run(self):
-        PrintUtils.print_delay("RUN Choose Task:[请输入括号内的数字]")
+        PrintUtils.print_delay(t("RUN Choose Task:[请输入括号内的数字]","RUN Choose Task:[Please enter the number in brackets]"))
         PrintUtils.print_delay(self.tips,0.001)
         return ChooseTask.__choose(self.dic,self.tips,self.array)
 
@@ -1013,7 +1020,7 @@ class ChooseWithCategoriesTask(Task):
                 PrintUtils.print_delay("  [{}]:{}".format(tool_id,tools_list[tool_id]['tip']),0.005)
                 tool_ids.append(tool_id)
             print()
-        PrintUtils.print_delay("[0]:quit\n",0.005)
+        PrintUtils.print_delay(t("[0]:退出\n","[0]:quit\n"),0.005)
 
         choose = None
         choose_item = config_helper.get_input_value()
@@ -1021,9 +1028,9 @@ class ChooseWithCategoriesTask(Task):
         while True:
             if choose_item:
                 choose_id = str(choose_item['choose'])
-                print("为您从配置文件找到默认选项：",choose_item)
+                print(t("为您从配置文件找到默认选项：","Default option found in config file:"),choose_item)
             else:
-                choose_id = input("请输入[]内的数字以选择:")
+                choose_id = input(t("请输入[]内的数字以选择:","Please enter the number in [] to select: "))
                 choose_item = None
             # Input From Queue
             if choose_id.isdecimal() :
@@ -1035,7 +1042,7 @@ class ChooseWithCategoriesTask(Task):
         return choose_id,""
 
     def run(self):
-        PrintUtils.print_delay("RUN Choose Task:[请输入括号内的数字]")
+        PrintUtils.print_delay(t("RUN Choose Task:[请输入括号内的数字]","RUN Choose Task:[Please enter the number in brackets]"))
         PrintUtils.print_delay(self.tips,0.001)
         return ChooseWithCategoriesTask.__choose(self.dic,self.tips,self.array,self.categories)
 
@@ -1075,7 +1082,7 @@ class FileUtils():
         # TODO 使用ls再次获取用户名
         users = users[1][0].split(" ")
         if len(users[0])==0:
-            user = input("请手动输入你的用户名>>")
+            user = input(t("请手动输入你的用户名>>","Please enter your username manually>>"))
             users.clear()
             users.append(user)
         return users
@@ -1096,7 +1103,7 @@ class FileUtils():
 
     @staticmethod
     def new(path,name=None,data=''):
-        PrintUtils.print_info("创建文件:{}".format(path+name))
+        PrintUtils.print_info(t("创建文件:{}","Creating file: {}").format(path+name))
         if not os.path.exists(path):
             CmdTask("mkdir -p {}".format(path),3).run()
         if name!=None:
@@ -1191,13 +1198,13 @@ class AptUtils():
         result = CmdTask('sudo apt update',100).run()
         if result[0]!=0:
             if FileUtils.check_result(result,['certificate','证书']):
-                PrintUtils.print_warn("检测到发生证书校验错误{}，自动取消https校验，如有需要请手动删除：rm /etc/apt/apt.conf.d/99verify-peer.conf".format(result[2]))
+                PrintUtils.print_warn(t("检测到发生证书校验错误{}，自动取消https校验，如有需要请手动删除：rm /etc/apt/apt.conf.d/99verify-peer.conf","Certificate verification error detected ({}); HTTPS verification disabled automatically. To undo manually, remove: rm /etc/apt/apt.conf.d/99verify-peer.conf").format(result[2]))
                 CmdTask('touch /etc/apt/apt.conf.d/99verify-peer.conf').run()
                 CmdTask('echo  "Acquire { https::Verify-Peer false }" > /etc/apt/apt.conf.d/99verify-peer.conf').run()
                 CmdTask("sudo apt-key adv --keyserver keyserver.ubuntu.com --recv-keys F42ED6FBAB17C654",10).run()
                 result = CmdTask('sudo apt update',100).run()
         if result[0]!=0:
-            PrintUtils.print_warn("apt更新失败,后续程序可能会继续尝试...,{}".format(result[2]))
+            PrintUtils.print_warn(t("apt更新失败,后续程序可能会继续尝试...,{}","apt update failed; subsequent steps may keep trying..., {}").format(result[2]))
             return False
         return True
 
@@ -1207,7 +1214,7 @@ class AptUtils():
         arc = result[1][0].strip("\n")
         if arc=='armhf': arc = 'arm64'
         if result[0]==0: return arc
-        print("小鱼提示:自动获取系统架构失败...请手动选择")
+        print(t("小鱼提示:自动获取系统架构失败...请手动选择","FishROS tip: failed to detect system architecture automatically... please choose manually"))
         # @TODO 提供架构选项 amd64,i386,arm
         return None
     
@@ -1215,7 +1222,7 @@ class AptUtils():
     def search_package(name,pattern,replace1="",replace2=""):
         result = CmdTask("sudo apt search {} ".format(name),20).run()
         if result[0]!=0: 
-            PrintUtils.print_error("搜索不到任何{}相关的包".format(name))
+            PrintUtils.print_error(t("搜索不到任何{}相关的包","No packages related to {} found").format(name))
             return None
         dic = {}
         for line in result[1]:
@@ -1235,7 +1242,7 @@ class AptUtils():
         for key in dic.keys():
             result = CmdTask("sudo {} install {} {}".format(apt_tool,dic[key],yes), 0, os_command=os_command).run()
         if not result:
-            PrintUtils.print_warn("没有找到包：{}".format(name))
+            PrintUtils.print_warn(t("没有找到包：{}","Package not found: {}").format(name))
         return result
 
     @staticmethod
@@ -1253,8 +1260,8 @@ class AptUtils():
             while FileUtils.check_result(result,['未满足的依赖关系','unmet dependencies']):
                 # 尝试使用aptitude解决依赖问题
                 PrintUtils.print_warn("============================================================")
-                PrintUtils.print_delay("请注意我，检测你在安装过程中出现依赖问题，请在稍后选择解决方案（第一个解决方案不一定可以解决问题，如再遇到可以采用下一个解决方案）,即可解决")
-                input("确认了解上述情况，请输入回车继续安装")
+                PrintUtils.print_delay(t("请注意我，检测你在安装过程中出现依赖问题，请在稍后选择解决方案（第一个解决方案不一定可以解决问题，如再遇到可以采用下一个解决方案）,即可解决","Attention: dependency issues were detected during installation. Please choose a solution when prompted (the first solution may not resolve it; if it happens again, try the next solution)."))
+                input(t("确认了解上述情况，请输入回车继续安装","Please press Enter to continue installation after understanding the above"))
                 result = AptUtils.install_pkg(name,apt_tool="aptitude", os_command = True, auto_yes=False)
                 result = AptUtils.install_pkg(name,apt_tool="aptitude", os_command = False, auto_yes=True)
 

@@ -5,6 +5,22 @@
 # @version     : bash
 # @Update time :
 # @Description : 安装 docker-compose
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
 
 
 set -e
@@ -18,7 +34,7 @@ NC='\033[0m'
 # 检查是否为 root 用户
 check_root() {
     if [[ $EUID -ne 0 ]]; then
-        echo -e "${RED}[错误] 请使用 root 权限运行此脚本${NC}"
+        echo -e "${RED}$(t "[错误] 请使用 root 权限运行此脚本" "[Error] Please run this script as root")${NC}"
         exit 1
     fi
 }
@@ -27,9 +43,9 @@ check_root() {
 check_docker() {
     if command -v docker &> /dev/null; then
         local version=$(docker --version 2>/dev/null)
-        echo -e "${GREEN}[检查] Docker 已安装: ${version}${NC}"
+        echo -e "${GREEN}$(t "[检查] Docker 已安装: ${version}" "[Check] Docker is installed: ${version}")${NC}"
     else
-        echo -e "${RED}[错误] Docker 未安装，请先安装 Docker${NC}"
+        echo -e "${RED}$(t "[错误] Docker 未安装，请先安装 Docker" "[Error] Docker is not installed. Please install Docker first")${NC}"
         exit 1
     fi
 }
@@ -38,11 +54,11 @@ check_docker() {
 check_docker_compose() {
     if command -v docker-compose &> /dev/null; then
         local version=$(docker-compose --version 2>/dev/null)
-        echo -e "${GREEN}[检查] docker-compose 已安装: ${version}${NC}"
+        echo -e "${GREEN}$(t "[检查] docker-compose 已安装: ${version}" "[Check] docker-compose is installed: ${version}")${NC}"
         sleep 1
-        read -p "是否重新安装？ [y/N]: " confirm
+        read -p "$(t "是否重新安装？ [y/N]: " "Reinstall? [y/N]: ")" confirm
         if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
-            echo "取消安装"
+            echo "$(t "取消安装" "Installation cancelled")"
             exit 0
         fi
     fi
@@ -50,21 +66,21 @@ check_docker_compose() {
 
 # 安装 docker-compose
 install_docker_compose() {
-    echo -e "${YELLOW}[安装] Docker-compose 开始安装...${NC}"
+    echo -e "${YELLOW}$(t "[安装] Docker-compose 开始安装..." "[Install] Starting docker-compose installation...")${NC}"
 
     local os=$(uname -s)
     local arch=$(uname -m)
     local url="http://github.808066.xyz:38000/https://github.com/docker/compose/releases/latest/download/docker-compose-${os}-${arch}"
     local dest="/usr/local/bin/docker-compose"
 
-    echo "[下载] URL: $url"
+    echo "$(t "[下载] URL: $url" "[Download] URL: $url")"
 
     if curl -L --fail --progress-bar "$url" -o "$dest"; then
         chmod +x "$dest"
         ln -sf "$dest" /usr/bin/docker-compose
-        echo -e "${GREEN}[成功] docker-compose 安装完成${NC}"
+        echo -e "${GREEN}$(t "[成功] docker-compose 安装完成" "[Success] docker-compose installation complete")${NC}"
     else
-        echo -e "${RED}[错误] 下载失败，请检查网络连接${NC}"
+        echo -e "${RED}$(t "[错误] 下载失败，请检查网络连接" "[Error] Download failed. Please check your network connection")${NC}"
         exit 1
     fi
 }
@@ -72,10 +88,10 @@ install_docker_compose() {
 # 验证安装
 verify_install() {
     if command -v docker-compose &> /dev/null; then
-        echo -e "${GREEN}[验证] docker-compose 版本:${NC}"
+        echo -e "${GREEN}$(t "[验证] docker-compose 版本:" "[Verify] docker-compose version:")${NC}"
         docker-compose --version
     else
-        echo -e "${RED}[错误] 安装验证失败${NC}"
+        echo -e "${RED}$(t "[错误] 安装验证失败" "[Error] Installation verification failed")${NC}"
         exit 1
     fi
 }
@@ -83,7 +99,7 @@ verify_install() {
 # 主流程
 main() {
     echo "=========================================="
-    echo "       Docker-Compose 安装脚本"
+    echo "       $(t "Docker-Compose 安装脚本" "Docker-Compose Install Script")"
     echo "=========================================="
     echo ""
 
@@ -95,7 +111,7 @@ main() {
 
     echo ""
     echo -e "${GREEN}=========================================="
-    echo "       安装完成!"
+    echo "       $(t "安装完成!" "Installation Complete!")"
     echo "=========================================="
 }
 

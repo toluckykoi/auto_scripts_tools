@@ -20,6 +20,14 @@ import getpass
 from dotenv import load_dotenv
 from typing import List, Optional
 
+import os as _os
+import sys as _sys
+_p = _os.path.dirname(_os.path.abspath(__file__))
+while _p != _os.path.dirname(_p) and not _os.path.isdir(_os.path.join(_p, 'Common_Lib')):
+    _p = _os.path.dirname(_p)
+_sys.path.insert(0, _os.path.join(_p, 'Common_Lib'))
+from i18n import t
+
 class SecureDatabaseManager:
     @staticmethod
     def load_env():
@@ -51,11 +59,11 @@ class SecureDatabaseManager:
         except subprocess.CalledProcessError as e:
             error = e.stderr.decode().lower()
             if "unknown database" in error:
-                raise PermissionError(f"数据库 {db_name} 不存在")
+                raise PermissionError(t(f"数据库 {db_name} 不存在", f"Database {db_name} does not exist"))
             elif "access denied" in error:
-                raise PermissionError("数据库访问被拒绝：无效凭据")
+                raise PermissionError(t("数据库访问被拒绝：无效凭据", "Database access denied: invalid credentials"))
             else:
-                raise ConnectionError(f"数据库连接失败：{error.strip()}")
+                raise ConnectionError(t(f"数据库连接失败：{error.strip()}", f"Database connection failed: {error.strip()}"))
 
     def backup(self) -> List[str]:
         backup_paths = []
@@ -73,7 +81,7 @@ class SecureDatabaseManager:
 
             if process.returncode != 0:
                 self._remove_failed_backup(backup_path)
-                raise RuntimeError(f"备份失败：{stderr.decode().strip()}")
+                raise RuntimeError(t(f"备份失败：{stderr.decode().strip()}", f"Backup failed: {stderr.decode().strip()}"))
 
             backup_path.chmod(0o600)
             backup_paths.append(str(backup_path))
@@ -125,10 +133,10 @@ port = {self.port}
     def restore(self, backup_file: str):
         """安全恢复数据库"""
         if not (backup_path := Path(backup_file)).exists():
-            raise FileNotFoundError("备份文件不存在")
+            raise FileNotFoundError(t("备份文件不存在", "Backup file does not exist"))
         
         if backup_path.suffix != ".sql":
-            raise ValueError("无效备份文件格式，必须为 .sql 文件")
+            raise ValueError(t("无效备份文件格式，必须为 .sql 文件", "Invalid backup file format; must be a .sql file"))
 
         self._create_temp_config()
         try:
@@ -146,35 +154,35 @@ port = {self.port}
                 _, stderr = process.communicate()
                 
             if process.returncode != 0:
-                raise RuntimeError(f"恢复失败：{stderr.decode().strip()}")
+                raise RuntimeError(t(f"恢复失败：{stderr.decode().strip()}", f"Restore failed: {stderr.decode().strip()}"))
         finally:
             self._remove_temp_config()
 
 def parse_args():
-    parser = argparse.ArgumentParser(description="数据库备份恢复工具", formatter_class=argparse.RawTextHelpFormatter)
+    parser = argparse.ArgumentParser(description=t("数据库备份恢复工具", "Database Backup and Restore Tool"), formatter_class=argparse.RawTextHelpFormatter)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # 备份命令
-    backup_parser = subparsers.add_parser("backup", help="执行数据库备份")
-    backup_parser.add_argument("--dbs", nargs='+', required=True, help="要备份的数据库名称列表")
-    backup_parser.add_argument("--user", required=True, help="数据库用户")
-    backup_parser.add_argument("--password", nargs="?", const="", help="密码（建议使用环境变量或交互输入）")
-    backup_parser.add_argument("--host", default="localhost", help="数据库主机")
-    backup_parser.add_argument("--port", type=int, default=3306, help="数据库端口")
+    backup_parser = subparsers.add_parser("backup", help=t("执行数据库备份", "Back up databases"))
+    backup_parser.add_argument("--dbs", nargs='+', required=True, help=t("要备份的数据库名称列表", "List of database names to back up"))
+    backup_parser.add_argument("--user", required=True, help=t("数据库用户", "Database user"))
+    backup_parser.add_argument("--password", nargs="?", const="", help=t("密码（建议使用环境变量或交互输入）", "Password (recommended via environment variable or interactive input)"))
+    backup_parser.add_argument("--host", default="localhost", help=t("数据库主机", "Database host"))
+    backup_parser.add_argument("--port", type=int, default=3306, help=t("数据库端口", "Database port"))
 
     # 恢复命令保持不变
-    restore_parser = subparsers.add_parser("restore", help="执行数据库恢复")
-    restore_parser.add_argument("file", help="备份文件路径")
-    restore_parser.add_argument("--db", required=True, help="目标数据库名称")
-    restore_parser.add_argument("--user", required=True, help="数据库用户")
-    restore_parser.add_argument("--password", nargs="?", const="", help="密码（建议使用环境变量或交互输入）")
-    restore_parser.add_argument("--host", default="localhost", help="数据库主机")
-    restore_parser.add_argument("--port", type=int, default=3306, help="数据库端口")
+    restore_parser = subparsers.add_parser("restore", help=t("执行数据库恢复", "Restore a database"))
+    restore_parser.add_argument("file", help=t("备份文件路径", "Backup file path"))
+    restore_parser.add_argument("--db", required=True, help=t("目标数据库名称", "Target database name"))
+    restore_parser.add_argument("--user", required=True, help=t("数据库用户", "Database user"))
+    restore_parser.add_argument("--password", nargs="?", const="", help=t("密码（建议使用环境变量或交互输入）", "Password (recommended via environment variable or interactive input)"))
+    restore_parser.add_argument("--host", default="localhost", help=t("数据库主机", "Database host"))
+    restore_parser.add_argument("--port", type=int, default=3306, help=t("数据库端口", "Database port"))
 
     return parser.parse_args()
 
 def get_password_interactively() -> str:
-    return getpass.getpass("请输入数据库密码：")
+    return getpass.getpass(t("请输入数据库密码：", "Please enter the database password: "))
 
 def main():
     args = parse_args()
@@ -193,7 +201,7 @@ def main():
             )
             backup_paths = manager.backup()
             for path in backup_paths:
-                print(f"✅ 备份成功\n路径：{path}")
+                print(t(f"✅ 备份成功\n路径：{path}", f"✅ Backup succeeded\nPath: {path}"))
 
         elif args.command == "restore":
             manager = SecureDatabaseManager(
@@ -204,13 +212,13 @@ def main():
                 port=args.port
             )
             manager.restore(args.file)
-            print("✅ 数据库恢复成功")
+            print(t("✅ 数据库恢复成功", "✅ Database restored successfully"))
         
         else:
-            print("无效的命令")
+            print(t("无效的命令", "Invalid command"))
 
     except Exception as e:
-        print(f"❌ 操作失败：{str(e)}")
+        print(t(f"❌ 操作失败：{str(e)}", f"❌ Operation failed: {str(e)}"))
         exit(1)
 
 if __name__ == "__main__":

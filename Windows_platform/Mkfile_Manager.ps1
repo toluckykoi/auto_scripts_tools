@@ -27,11 +27,23 @@ param (
     [switch]$h        # 显示帮助
 )
 
+# 加载公共多语言支持库 Common_Lib/i18n.ps1
+$__i18nDir = $PSScriptRoot
+while ($__i18nDir -and -not (Test-Path (Join-Path $__i18nDir "Common_Lib\i18n.ps1"))) {
+    $__i18nDir = Split-Path $__i18nDir -Parent
+}
+if (-not $__i18nDir) {
+    Write-Host "[X] 找不到公共库 Common_Lib/i18n.ps1，请确认仓库文件完整。" -ForegroundColor Red
+    exit 1
+}
+. (Join-Path $__i18nDir "Common_Lib\i18n.ps1")
+Remove-Variable __i18nDir -ErrorAction SilentlyContinue
+
 # ── 辅助函数 ────────────────────────────────────────────────────────────────
 
 function Show-Usage {
     $name = Split-Path -Leaf $PSCommandPath
-    Write-Host @"
+    $zhUsage = @"
 用法：
   .\$name [选项] <文件名>
 
@@ -48,6 +60,24 @@ function Show-Usage {
   .\$name -c hello.py -d "主程序"       # 创建时附加描述
   .\$name -u hello.py                  # 更新 Update time
 "@
+    $enUsage = @"
+Usage:
+  .\$name [options] <filename>
+
+Options:
+  -c <filename>     Create a new file and write the file header (supports .sh / .py / .ps1)
+  -u <filename>     Update @Update time in the file header to the current time
+  -d <description>  Attach @Description content when creating (use with -c)
+  -h                Show help information
+
+Examples:
+  .\$name -c hello.sh                  # Create a Shell script
+  .\$name -c hello.py                  # Create a Python script
+  .\$name -c hello.ps1                 # Create a PowerShell script
+  .\$name -c hello.py -d "main program" # Attach description on creation
+  .\$name -u hello.py                  # Update Update time
+"@
+    Write-Host (T $zhUsage $enUsage)
     exit 0
 }
 
@@ -130,9 +160,9 @@ function New-ScriptFile {
 
     # 文件已存在则询问是否覆盖
     if (Test-Path $FilePath) {
-        $confirm = Read-Host "文件 '$FilePath' 已存在，是否覆盖？[y/N]"
+        $confirm = Read-Host (T "文件 '$FilePath' 已存在，是否覆盖？[y/N]" "File '$FilePath' already exists. Overwrite? [y/N]")
         if ($confirm -notmatch '^[Yy]$') {
-            Write-Host "已取消。"
+            Write-Host (T "已取消。" "Cancelled.")
             exit 0
         }
     }
@@ -147,7 +177,7 @@ function New-ScriptFile {
                 ($header -replace "`r`n", "`n"),
                 $utf8NoBom
             )
-            Write-Host "已创建 Shell 脚本：$FilePath"
+            Write-Host (T "已创建 Shell 脚本：$FilePath" "Created Shell script: $FilePath")
         }
         'py' {
             $header = Get-PyHeader -Desc $Desc
@@ -157,7 +187,7 @@ function New-ScriptFile {
                 ($header -replace "`r`n", "`n"),
                 $utf8NoBom
             )
-            Write-Host "已创建 Python 脚本：$FilePath"
+            Write-Host (T "已创建 Python 脚本：$FilePath" "Created Python script: $FilePath")
         }
         'ps1' {
             $header = Get-Ps1Header -Desc $Desc
@@ -168,10 +198,10 @@ function New-ScriptFile {
                 $header,
                 $utf8NoBom
             )
-            Write-Host "已创建 PowerShell 脚本：$FilePath"
+            Write-Host (T "已创建 PowerShell 脚本：$FilePath" "Created PowerShell script: $FilePath")
         }
         default {
-            Write-Host "不支持的文件类型：.$ext（仅支持 .sh / .py / .ps1）"
+            Write-Host (T "不支持的文件类型：.$ext（仅支持 .sh / .py / .ps1）" "Unsupported file type: .$ext (only .sh / .py / .ps1 are supported)")
             exit 1
         }
     }
@@ -190,14 +220,14 @@ function Update-FileTime {
     param ([string]$FilePath)
 
     if (-not (Test-Path $FilePath)) {
-        Write-Host "文件不存在：$FilePath"
+        Write-Host (T "文件不存在：$FilePath" "File not found: $FilePath")
         exit 1
     }
 
     $content = Get-Content $FilePath -Raw -Encoding UTF8
 
     if ($content -notmatch '@Update time') {
-        Write-Host "文件中未找到 '@Update time' 字段：$FilePath"
+        Write-Host (T "文件中未找到 '@Update time' 字段：$FilePath" "Field '@Update time' not found in file: $FilePath")
         exit 1
     }
 
@@ -213,7 +243,7 @@ function Update-FileTime {
         $utf8NoBom
     )
 
-    Write-Host "已更新 @Update time → $timestamp（文件：$FilePath）"
+    Write-Host (T "已更新 @Update time → $timestamp（文件：$FilePath）" "Updated @Update time → $timestamp (file: $FilePath)")
 }
 
 # ── 入口逻辑 ─────────────────────────────────────────────────────────────────
@@ -225,12 +255,12 @@ if ($h -or ($PSBoundParameters.Count -eq 0)) {
 
 if ($c) {
     New-ScriptFile -FilePath $c -Desc $d
-    Write-Host "提示：Windows 下请留意文件换行符（CRLF/LF）与编码格式。" -ForegroundColor Yellow
+    Write-Host (T "提示：Windows 下请留意文件换行符（CRLF/LF）与编码格式。" "Tip: On Windows, pay attention to file line endings (CRLF/LF) and encoding.") -ForegroundColor Yellow
 }
 elseif ($u) {
     Update-FileTime -FilePath $u
 }
 else {
-    Write-Host "请指定操作：-c（创建）或 -u（更新）"
+    Write-Host (T "请指定操作：-c（创建）或 -u（更新）" "Please specify an action: -c (create) or -u (update)")
     Show-Usage
 }

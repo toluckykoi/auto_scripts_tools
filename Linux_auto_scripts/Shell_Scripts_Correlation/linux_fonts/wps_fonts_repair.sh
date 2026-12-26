@@ -6,6 +6,17 @@
 # @Update time : 
 # @Description : 安装字体
 
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
 
 # 检测包管理器并安装 unzip 和 wget
 if command -v apt &> /dev/null; then
@@ -16,7 +27,7 @@ elif command -v yum &> /dev/null; then
 elif command -v dnf &> /dev/null; then
     sudo dnf install -y unzip wget
 else
-    echo "无法找到支持的包管理器 (apt, yum 或 dnf)"
+    echo "$(t "无法找到支持的包管理器 (apt, yum 或 dnf)" "No supported package manager found (apt, yum or dnf)")"
     exit 1
 fi
 
@@ -35,4 +46,4 @@ sudo rm -rf wps_symbol_fonts.zip
 sudo rm -rf wps_symbol_fonts
 
 sudo fc-cache -fv
-if [ $? -eq 0 ]; then echo "安装字体完成！"; else echo "安装失败，系统缺少 fc-cache 命令，执行：sudo apt install fontconfig 或 sudo dnf install fontconfig"; exit 1; fi
+if [ $? -eq 0 ]; then echo "$(t "安装字体完成！" "Fonts installed successfully!")"; else echo "$(t "安装失败，系统缺少 fc-cache 命令，执行：sudo apt install fontconfig 或 sudo dnf install fontconfig" "Installation failed: fc-cache command not found. Run: sudo apt install fontconfig or sudo dnf install fontconfig")"; exit 1; fi

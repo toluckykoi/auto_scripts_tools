@@ -4,6 +4,19 @@
 # @Last Modified time: 2026-11-04 21:56:14
 # 系统性能监控脚本（类似任务管理器），在终端实时查看 CPU/内存/负载/网络/磁盘/进程
 
+# 加载公共多语言支持库 Common_Lib/i18n.sh
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
+
 # 颜色定义
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -199,13 +212,13 @@ get_uptime() {
     local seconds=$((uptime_seconds % 60))
 
     if [[ $days -gt 0 ]]; then
-        echo "${days}天 ${hours}小时 ${minutes}分"
+        echo "$(t "${days}天 ${hours}小时 ${minutes}分" "${days}d ${hours}h ${minutes}m")"
     elif [[ $hours -gt 0 ]]; then
-        echo "${hours}小时 ${minutes}分 ${seconds}秒"
+        echo "$(t "${hours}小时 ${minutes}分 ${seconds}秒" "${hours}h ${minutes}m ${seconds}s")"
     elif [[ $minutes -gt 0 ]]; then
-        echo "${minutes}分 ${seconds}秒"
+        echo "$(t "${minutes}分 ${seconds}秒" "${minutes}m ${seconds}s")"
     else
-        echo "${seconds}秒"
+        echo "$(t "${seconds}秒" "${seconds}s")"
     fi
 }
 
@@ -235,38 +248,38 @@ draw_progress_bar() {
 show_help() {
     full_clear
     echo -e "${BOLD}${CYAN}╔══════════════════════════════════════════════════════════════╗${NC}"
-    echo -e "${BOLD}${CYAN}║           性能监控器 - 帮助信息                              ║${NC}"
+    echo -e "${BOLD}${CYAN}║$(t "           性能监控器 - 帮助信息                              " "            Performance Monitor - Help                         ")║${NC}"
     echo -e "${BOLD}${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
     echo
-    echo -e "${BOLD}键盘快捷键:${NC}"
-    echo -e "  ${GREEN}q${NC} / ${GREEN}Q${NC} / ${GREEN}Esc${NC}     - 退出程序"
-    echo -e "  ${GREEN}h${NC} / ${GREEN}H${NC} / ${GREEN}?${NC}       - 显示/隐藏帮助"
-    echo -e "  ${GREEN}r${NC} / ${GREEN}R${NC}         - 强制刷新"
-    echo -e "  ${GREEN}1${NC}             - 按 CPU 使用率排序进程"
-    echo -e "  ${GREEN}2${NC}             - 按内存使用率排序进程"
-    echo -e "  ${GREEN}3${NC}             - 按 PID 排序进程"
-    echo -e "  ${GREEN}4${NC}             - 按运行时间排序进程"
-    echo -e "  ${GREEN}+${NC} / ${GREEN}=${NC}         - 增加显示进程数量"
-    echo -e "  ${GREEN}-${NC} / ${GREEN}_${NC}         - 减少显示进程数量"
-    echo -e "  ${GREEN}Space${NC}       - 暂停/继续刷新"
-    echo -e "  ${GREEN}Up/Down${NC}     - 调整刷新间隔 (0.5-10秒)"
-    echo -e "  ${GREEN}c${NC}             - 切换颜色模式"
+    echo -e "${BOLD}$(t "键盘快捷键:" "Keyboard Shortcuts:")${NC}"
+    echo -e "  ${GREEN}q${NC} / ${GREEN}Q${NC} / ${GREEN}Esc${NC}     - $(t "退出程序" "Quit")"
+    echo -e "  ${GREEN}h${NC} / ${GREEN}H${NC} / ${GREEN}?${NC}       - $(t "显示/隐藏帮助" "Show/hide help")"
+    echo -e "  ${GREEN}r${NC} / ${GREEN}R${NC}         - $(t "强制刷新" "Force refresh")"
+    echo -e "  ${GREEN}1${NC}             - $(t "按 CPU 使用率排序进程" "Sort processes by CPU usage")"
+    echo -e "  ${GREEN}2${NC}             - $(t "按内存使用率排序进程" "Sort processes by memory usage")"
+    echo -e "  ${GREEN}3${NC}             - $(t "按 PID 排序进程" "Sort processes by PID")"
+    echo -e "  ${GREEN}4${NC}             - $(t "按运行时间排序进程" "Sort processes by running time")"
+    echo -e "  ${GREEN}+${NC} / ${GREEN}=${NC}         - $(t "增加显示进程数量" "Increase number of displayed processes")"
+    echo -e "  ${GREEN}-${NC} / ${GREEN}_${NC}         - $(t "减少显示进程数量" "Decrease number of displayed processes")"
+    echo -e "  ${GREEN}Space${NC}       - $(t "暂停/继续刷新" "Pause/resume refresh")"
+    echo -e "  ${GREEN}Up/Down${NC}     - $(t "调整刷新间隔 (0.5-10秒)" "Adjust refresh interval (0.5-10s)")"
+    echo -e "  ${GREEN}c${NC}             - $(t "切换颜色模式" "Toggle color mode")"
     echo
-    echo -e "${BOLD}显示内容说明:${NC}"
-    echo -e "  ${CYAN}CPU${NC}      - 总体 CPU 使用率，平均负载"
-    echo -e "  ${BLUE}内存${NC}     - 物理内存使用情况 (已用/可用/总计)"
-    echo -e "  ${YELLOW}Swap${NC}     - 交换分区使用情况"
-    echo -e "  ${MAGENTA}负载${NC}     - 1/5/15 分钟平均负载"
-    echo -e "  ${GREEN}网络${NC}     - 接收/发送速度"
-    echo -e "  ${WHITE}磁盘${NC}     - 主要挂载点使用情况"
-    echo -e "  进程列表   - TOP 进程 (默认按 CPU 排序)"
+    echo -e "${BOLD}$(t "显示内容说明:" "Display Items:")${NC}"
+    echo -e "  ${CYAN}CPU${NC}      - $(t "总体 CPU 使用率，平均负载" "Overall CPU usage and load average")"
+    echo -e "  ${BLUE}$(t "内存" "Memory")${NC}     - $(t "物理内存使用情况 (已用/可用/总计)" "Physical memory usage (used/available/total)")"
+    echo -e "  ${YELLOW}Swap${NC}     - $(t "交换分区使用情况" "Swap space usage")"
+    echo -e "  ${MAGENTA}$(t "负载" "Load")${NC}     - $(t "1/5/15 分钟平均负载" "1/5/15-minute load average")"
+    echo -e "  ${GREEN}$(t "网络" "Network")${NC}     - $(t "接收/发送速度" "Receive/send speed")"
+    echo -e "  ${WHITE}$(t "磁盘" "Disk")${NC}     - $(t "主要挂载点使用情况" "Usage of main mount points")"
+    echo -e "  $(t "进程列表   - TOP 进程 (默认按 CPU 排序)" "Processes  - TOP processes (sorted by CPU by default)")"
     echo
-    echo -e "${BOLD}颜色含义:${NC}"
-    echo -e "  ${GREEN}绿色${NC} - 正常/低负载"
-    echo -e "  ${YELLOW}黄色${NC} - 中等负载"
-    echo -e "  ${RED}红色${NC} - 高负载/警告"
+    echo -e "${BOLD}$(t "颜色含义:" "Color Legend:")${NC}"
+    echo -e "  ${GREEN}$(t "绿色" "Green")${NC} - $(t "正常/低负载" "Normal/low load")"
+    echo -e "  ${YELLOW}$(t "黄色" "Yellow")${NC} - $(t "中等负载" "Medium load")"
+    echo -e "  ${RED}$(t "红色" "Red")${NC} - $(t "高负载/警告" "High load/warning")"
     echo
-    echo -e "按任意键返回监控界面..."
+    echo -e "$(t "按任意键返回监控界面..." "Press any key to return to the monitor...")"
     read -n1 -s
 }
 
@@ -276,7 +289,7 @@ draw_header() {
     local uptime=$(get_uptime)
     local datetime=$(date '+%Y-%m-%d %H:%M:%S')
 
-    printf "${BOLD}${CYAN}━━━ 性能监控 ━━━${NC} ${WHITE}%s${NC} ${DIM}|${NC} ${WHITE}%s${NC} ${DIM}|${NC} 运行 ${YELLOW}%s${NC}\n" \
+    printf "${BOLD}${CYAN}$(t "━━━ 性能监控 ━━━" "━━━ Performance Monitor ━━━")${NC} ${WHITE}%s${NC} ${DIM}|${NC} ${WHITE}%s${NC} ${DIM}|${NC} $(t "运行" "Uptime") ${YELLOW}%s${NC}\n" \
         "$hostname" "$datetime" "$uptime"
 }
 
@@ -305,7 +318,7 @@ draw_cpu_section() {
     printf "${BOLD}CPU ${NC} "
     draw_progress_bar "$cpu_percent" 20 "$cpu_color"
     printf " ${cpu_color}%5s%%${NC}" "$cpu_percent"
-    printf "   ${BOLD}负载${NC} ${load_color}%.2f %.2f %.2f${NC} (${CYAN}%d核${NC})\n" \
+    printf "   ${BOLD}$(t "负载" "Load")${NC} ${load_color}%.2f %.2f %.2f${NC} (${CYAN}$(t "%d核" "%d cores")${NC})\n" \
         "$load1" "$load5" "$load15" "$cpu_cores"
 }
 
@@ -330,9 +343,9 @@ draw_memory_section() {
         mem_color=$YELLOW
     fi
 
-    printf "${BOLD}内存${NC} "
+    printf "${BOLD}$(t "内存" "Memory")${NC} "
     draw_progress_bar "$mem_used_percent" 20 "$mem_color"
-    printf " ${mem_color}%5s%%${NC}  ${YELLOW}%s${NC}/${WHITE}%s${NC} (可用 ${GREEN}%s${NC})\n" \
+    printf " ${mem_color}%5s%%${NC}  ${YELLOW}%s${NC}/${WHITE}%s${NC} ($(t "可用" "avail") ${GREEN}%s${NC})\n" \
         "$mem_used_percent" "$(format_bytes $mem_used)" "$(format_bytes $mem_total)" "$(format_bytes $mem_available)"
 
     if [[ $swap_total -gt 0 ]]; then
@@ -341,7 +354,7 @@ draw_memory_section() {
         printf " ${YELLOW}%5s%%${NC}  %s/%s\n" \
             "$swap_used_percent" "$(format_bytes $swap_used)" "$(format_bytes $swap_total)"
     else
-        printf "${BOLD}Swap${NC} ${DIM}未配置${NC}\n"
+        printf "${BOLD}Swap${NC} ${DIM}$(t "未配置" "Not configured")${NC}\n"
     fi
 }
 
@@ -352,7 +365,7 @@ draw_network_section() {
     local rx_total=$3
     local tx_total=$4
 
-    printf "${BOLD}网络${NC} ${CYAN}↓ %s/s${NC}  ${YELLOW}↑ %s/s${NC}   累计 ${DIM}↓${NC}%s ${DIM}↑${NC}%s\n" \
+    printf "${BOLD}$(t "网络" "Network")${NC} ${CYAN}↓ %s/s${NC}  ${YELLOW}↑ %s/s${NC}   $(t "累计" "Total") ${DIM}↓${NC}%s ${DIM}↑${NC}%s\n" \
         "$(format_bytes $rx_speed)" "$(format_bytes $tx_speed)" \
         "$(format_bytes $rx_total)" "$(format_bytes $tx_total)"
 }
@@ -378,7 +391,7 @@ draw_disk_section() {
         fi
 
         if $first; then
-            printf "${BOLD}磁盘${NC} "
+            printf "${BOLD}$(t "磁盘" "Disk")${NC} "
             first=false
         else
             printf "     "
@@ -392,8 +405,8 @@ draw_process_section() {
     local process_list=$1
 
     draw_line "─" "$DIM"
-    printf "${BOLD}${CYAN}%-7s %6s %6s %-10s %s${NC} ${DIM}(按%s排序)${NC}\n" \
-        "PID" "CPU%" "MEM%" "用户" "命令" "${SORT_BY^^}"
+    printf "${BOLD}${CYAN}%-7s %6s %6s %-10s %s${NC} ${DIM}$(t "(按%s排序)" "(sorted by %s)")${NC}\n" \
+        "PID" "CPU%" "MEM%" "$(t "用户" "User")" "$(t "命令" "Command")" "${SORT_BY^^}"
 
     local line_num=0
     while IFS= read -r line; do
@@ -440,13 +453,13 @@ draw_footer() {
     local sort_desc=""
     case $SORT_BY in
         cpu) sort_desc="CPU" ;;
-        mem) sort_desc="内存" ;;
+        mem) sort_desc="$(t "内存" "Memory")" ;;
         pid) sort_desc="PID" ;;
-        time) sort_desc="时间" ;;
+        time) sort_desc="$(t "时间" "Time")" ;;
     esac
 
     draw_line "─" "$DIM"
-    printf "${DIM}刷新${NC}${YELLOW}%.1fs${NC} ${DIM}|${NC} 排序${NC}${CYAN}%s${NC} ${DIM}|${NC} 进程${NC}${GREEN}%d${NC} ${DIM}|${NC} ${GREEN}h${NC}帮助 ${GREEN}q${NC}退出 ${GREEN}1-4${NC}排序 ${GREEN}+/-${NC}进程 ${GREEN}↑↓${NC}间隔\n" \
+    printf "${DIM}$(t "刷新" "Refresh")${NC}${YELLOW}%.1fs${NC} ${DIM}|${NC} $(t "排序" "Sort")${NC}${CYAN}%s${NC} ${DIM}|${NC} $(t "进程" "Procs")${NC}${GREEN}%d${NC} ${DIM}|${NC} ${GREEN}h${NC}$(t "帮助" "Help") ${GREEN}q${NC}$(t "退出" "Quit") ${GREEN}1-4${NC}$(t "排序" "Sort") ${GREEN}+/-${NC}$(t "进程" "Procs") ${GREEN}↑↓${NC}$(t "间隔" "Interval")\n" \
         "$REFRESH_INTERVAL" "$sort_desc" "$SHOW_PROCESSES"
 }
 
@@ -493,7 +506,7 @@ handle_input() {
             ;;
         ' ')
             # 暂停/继续 - 这里简单处理为等待按键
-            read -n1 -s -p "已暂停，按任意键继续..."
+            read -n1 -s -p "$(t "已暂停，按任意键继续..." "Paused, press any key to continue...")"
             ;;
         c|C)
             # 切换颜色模式 - 简单切换
@@ -521,7 +534,7 @@ main_loop() {
 
     # 检查 bc 是否可用
     if ! command -v bc &> /dev/null; then
-        echo "警告: 未安装 bc 命令，部分计算功能可能受限"
+        echo "$(t "警告: 未安装 bc 命令，部分计算功能可能受限" "Warning: bc is not installed; some calculations may be limited")"
         sleep 2
     fi
 
@@ -608,14 +621,14 @@ main_loop() {
     trap - INT TERM EXIT
     show_cursor
     full_clear
-    echo -e "${GREEN}监控已停止${NC}"
+    echo -e "${GREEN}$(t "监控已停止" "Monitoring stopped")${NC}"
 }
 
 # 显示版本信息
 show_version() {
-    echo "性能监控器 v1.0"
-    echo "作者: luckykoi"
-    echo "用于终端实时监控服务器性能"
+    echo "$(t "性能监控器 v1.0" "Performance Monitor v1.0")"
+    echo "$(t "作者: luckykoi" "Author: luckykoi")"
+    echo "$(t "用于终端实时监控服务器性能" "Real-time server performance monitoring in the terminal")"
 }
 
 # 解析命令行参数
@@ -623,23 +636,23 @@ parse_args() {
     while [[ $# -gt 0 ]]; do
         case $1 in
             -h|--help)
-                echo "用法: $0 [选项]"
+                echo "$(t "用法: $0 [选项]" "Usage: $0 [options]")"
                 echo
-                echo "选项:"
-                echo "  -h, --help     显示帮助信息"
-                echo "  -v, --version  显示版本信息"
-                echo "  -i, --interval 设置刷新间隔 (秒，默认 2)"
-                echo "  -n, --num      设置显示进程数量 (默认 5)"
-                echo "  -s, --sort     设置排序方式: cpu, mem, pid, time (默认 cpu)"
+                echo "$(t "选项:" "Options:")"
+                echo "$(t "  -h, --help     显示帮助信息" "  -h, --help     Show help")"
+                echo "$(t "  -v, --version  显示版本信息" "  -v, --version  Show version")"
+                echo "$(t "  -i, --interval 设置刷新间隔 (秒，默认 2)" "  -i, --interval Set refresh interval (seconds, default 2)")"
+                echo "$(t "  -n, --num      设置显示进程数量 (默认 5)" "  -n, --num      Set number of processes shown (default 5)")"
+                echo "$(t "  -s, --sort     设置排序方式: cpu, mem, pid, time (默认 cpu)" "  -s, --sort     Set sort field: cpu, mem, pid, time (default cpu)")"
                 echo
-                echo "运行时快捷键:"
-                echo "  q/ESC    退出"
-                echo "  h/?      显示帮助"
-                echo "  1-4      切换排序 (CPU/内存/PID/时间)"
-                echo "  +/-      调整显示进程数"
-                echo "  ↑/↓      调整刷新间隔"
-                echo "  Space    暂停/继续"
-                echo "  r        强制刷新"
+                echo "$(t "运行时快捷键:" "Runtime shortcuts:")"
+                echo "$(t "  q/ESC    退出" "  q/ESC    Quit")"
+                echo "$(t "  h/?      显示帮助" "  h/?      Show help")"
+                echo "$(t "  1-4      切换排序 (CPU/内存/PID/时间)" "  1-4      Switch sort (CPU/Memory/PID/Time)")"
+                echo "$(t "  +/-      调整显示进程数" "  +/-      Adjust number of processes shown")"
+                echo "$(t "  ↑/↓      调整刷新间隔" "  ↑/↓      Adjust refresh interval")"
+                echo "$(t "  Space    暂停/继续" "  Space    Pause/resume")"
+                echo "$(t "  r        强制刷新" "  r        Force refresh")"
                 exit 0
                 ;;
             -v|--version)
@@ -659,8 +672,8 @@ parse_args() {
                 shift 2
                 ;;
             *)
-                echo "未知选项: $1"
-                echo "使用 -h 查看帮助"
+                echo "$(t "未知选项: $1" "Unknown option: $1")"
+                echo "$(t "使用 -h 查看帮助" "Use -h to see help")"
                 exit 1
                 ;;
         esac
@@ -674,7 +687,7 @@ main() {
     # 检查必要命令
     for cmd in ps df awk date; do
         if ! command -v "$cmd" &> /dev/null; then
-            echo "错误: 缺少必要命令: $cmd"
+            echo "$(t "错误: 缺少必要命令: $cmd" "Error: missing required command: $cmd")"
             exit 1
         fi
     done

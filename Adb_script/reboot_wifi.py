@@ -15,6 +15,14 @@ import requests
 import json
 import time
 
+import os as _os
+import sys as _sys
+_p = _os.path.dirname(_os.path.abspath(__file__))
+while _p != _os.path.dirname(_p) and not _os.path.isdir(_os.path.join(_p, 'Common_Lib')):
+    _p = _os.path.dirname(_p)
+_sys.path.insert(0, _os.path.join(_p, 'Common_Lib'))
+from i18n import t
+
 
 d = u2.connect()
 
@@ -36,8 +44,8 @@ def key():
 # 消息通知
 def send_msg():
     token = '78c69156f9914cf5b73dc35480d7d1fc'
-    title = 'WiFi重启通知'
-    content = 'wifi_重启成功。'
+    title = t('WiFi重启通知', 'WiFi Restart Notification')
+    content = t('wifi_重启成功。', 'wifi_restart succeeded.')
     url = 'http://www.pushplus.plus/send'
     data = {
         "token": token,
@@ -66,7 +74,7 @@ time.sleep(2)
 
 connect = d(text="已连接")
 if connect.exists():
-    print("WIFI 已连接。")
+    print(t("WIFI 已连接。", "WIFI is connected."))
     time.sleep(3)
     d.app_stop("com.android.settings")
     d.screen_off()
@@ -76,7 +84,7 @@ else:
     Error_Prevention = d(text="SDPT")
     if Error_Prevention.exists():
         # 未检测到WIFI连接的，先关闭WIFI然后再开启WIFI，使重新搜索WIFI以方便连接。
-        print("已检测到WIFI开启，正在重启WIFI，以至于进行连接......")
+        print(t("已检测到WIFI开启，正在重启WIFI，以至于进行连接......", "WIFI is enabled; restarting WIFI to reconnect..."))
         time.sleep(4)
         d(resourceId="com.meizu.wifiadmin:id/wifi_switch_layout").click()
         time.sleep(4)
@@ -85,20 +93,20 @@ else:
         d(text="OpenWrt").click()
         time.sleep(2)
 
-        print("wifi_重启成功。")
+        print(t("wifi_重启成功。", "wifi_restart succeeded."))
         time.sleep(3)
         d.app_stop("com.android.settings")
         d.screen_off()
         send_msg()
     else:
-        print("未检测到WIFI开启状态，正在打开WIFI中......")
+        print(t("未检测到WIFI开启状态，正在打开WIFI中......", "WIFI is not enabled; turning on WIFI..."))
         time.sleep(4)
         d(resourceId="com.meizu.wifiadmin:id/wifi_switch_layout").click()
         time.sleep(10)
         d(text="OpenWrt").click()
         time.sleep(2)
 
-        print("wifi_重启成功。")
+        print(t("wifi_重启成功。", "wifi_restart succeeded."))
         time.sleep(3)
         d.app_stop("com.android.settings")
         d.screen_off()

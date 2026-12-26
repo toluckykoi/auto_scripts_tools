@@ -5,6 +5,22 @@
 # @version     : bash
 # @Update time : 2026-05-03
 # @Description : 快速创建 Dockerfile 文件，支持多种基础镜像和常用配置
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
 
 set -e
 
@@ -60,37 +76,37 @@ print_error() {
 # 显示用法
 show_usage() {
     cat << EOF
-用法: $0 [选项]
+$(t "用法: $0 [选项]" "Usage: $0 [options]")
 
-快速创建 Dockerfile 文件
+$(t "快速创建 Dockerfile 文件" "Quickly create a Dockerfile")
 
-选项:
-    -o, --output DIR     指定输出目录 (默认: 当前目录)
-    -n, --name NAME      指定 Dockerfile 名称 (默认: Dockerfile)
-    -b, --base IMAGE     指定基础镜像
-    -h, --help           显示帮助信息
+$(t "选项:" "Options:")
+$(t "    -o, --output DIR     指定输出目录 (默认: 当前目录)" "    -o, --output DIR     Specify output directory (default: current directory)")
+$(t "    -n, --name NAME      指定 Dockerfile 名称 (默认: Dockerfile)" "    -n, --name NAME      Specify Dockerfile name (default: Dockerfile)")
+$(t "    -b, --base IMAGE     指定基础镜像" "    -b, --base IMAGE     Specify base image")
+$(t "    -h, --help           显示帮助信息" "    -h, --help           Show this help message")
 
-示例:
-    $0                          # 交互式创建
-    $0 -b ubuntu:22.04         # 使用指定基础镜像
-    $0 -o ./myapp -n Dockerfile # 指定输出目录和文件名
+$(t "示例:" "Examples:")
+$(t "    $0                          # 交互式创建" "    $0                          # Interactive creation")
+$(t "    $0 -b ubuntu:22.04         # 使用指定基础镜像" "    $0 -b ubuntu:22.04         # Use the specified base image")
+$(t "    $0 -o ./myapp -n Dockerfile # 指定输出目录和文件名" "    $0 -o ./myapp -n Dockerfile # Specify output directory and file name")
 
 EOF
 }
 
 # 交互式选择基础镜像
 select_base_image() {
-    echo "请选择基础镜像:"
+    echo "$(t "请选择基础镜像:" "Please select a base image:")"
     echo ""
     for i in "${!BASE_IMAGES[@]}"; do
         echo "  $((i+1)). ${BASE_IMAGES[$i]}"
     done
     echo ""
-    read -ep "请输入选项 [1-${#BASE_IMAGES[@]}]: " choice
+    read -ep "$(t "请输入选项 [1-${#BASE_IMAGES[@]}]: " "Enter your choice [1-${#BASE_IMAGES[@]}]: ")" choice
     if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le ${#BASE_IMAGES[@]} ]; then
         SELECTED_BASE_IMAGE="${BASE_IMAGES[$((choice-1))]}"
     else
-        print_error "无效的选择，使用默认镜像"
+        print_error "$(t "无效的选择，使用默认镜像" "Invalid choice, using default image")"
         SELECTED_BASE_IMAGE="ubuntu:22.04"
     fi
 }
@@ -169,20 +185,20 @@ EOF
 # 显示常用工具菜单并获取用户选择
 show_tools_menu() {
     echo ""
-    echo "请选择要安装的常用工具 (多选，用空格分隔，如: 1 2 3):"
+    echo "$(t "请选择要安装的常用工具 (多选，用空格分隔，如: 1 2 3):" "Select common tools to install (multiple choices separated by spaces, e.g. 1 2 3):")"
     echo ""
-    echo "  1. [基础工具] bash, curl, wget, git, vim"
-    echo "  2. [开发工具] gcc, g++, make, cmake, python3, python3-pip"
-    echo "  3. [Node.js环境] nodejs, npm (仅非Node基础镜像)"
-    echo "  4. [Python环境] python3, pip (仅非Python基础镜像)"
-    echo "  5. [Java环境] openjdk (仅非Java基础镜像)"
-    echo "  6. [Go环境] go (仅非Go基础镜像)"
-    echo "  7. [Docker工具] docker-cli, docker-compose"
-    echo "  8. [Kubernetes工具] kubectl, helm"
-    echo "  9. [网络工具] iputils-ping, net-tools, tcpdump, nmap"
-    echo " 10. [文本处理] grep, awk, sed, coreutils"
+    echo "  $(t "1. [基础工具] bash, curl, wget, git, vim" "1. [Basic Tools] bash, curl, wget, git, vim")"
+    echo "  $(t "2. [开发工具] gcc, g++, make, cmake, python3, python3-pip" "2. [Dev Tools] gcc, g++, make, cmake, python3, python3-pip")"
+    echo "  $(t "3. [Node.js环境] nodejs, npm (仅非Node基础镜像)" "3. [Node.js] nodejs, npm (non-Node base images only)")"
+    echo "  $(t "4. [Python环境] python3, pip (仅非Python基础镜像)" "4. [Python] python3, pip (non-Python base images only)")"
+    echo "  $(t "5. [Java环境] openjdk (仅非Java基础镜像)" "5. [Java] openjdk (non-Java base images only)")"
+    echo "  $(t "6. [Go环境] go (仅非Go基础镜像)" "6. [Go] go (non-Go base images only)")"
+    echo "  $(t "7. [Docker工具] docker-cli, docker-compose" "7. [Docker Tools] docker-cli, docker-compose")"
+    echo "  $(t "8. [Kubernetes工具] kubectl, helm" "8. [Kubernetes Tools] kubectl, helm")"
+    echo "  $(t "9. [网络工具] iputils-ping, net-tools, tcpdump, nmap" "9. [Network Tools] iputils-ping, net-tools, tcpdump, nmap")"
+    echo "  $(t "10. [文本处理] grep, awk, sed, coreutils" "10. [Text Processing] grep, awk, sed, coreutils")"
     echo ""
-    printf "请输入选项: "
+    printf "%s" "$(t "请输入选项: " "Enter your choice: ")"
 }
 
 # 生成工具安装命令
@@ -393,9 +409,9 @@ gen_tool_installation() {
 # 交互式配置端口和环境变量
 configure_ports_and_env() {
     echo ""
-    read -ep "是否配置端口映射? (y/N): " configure_ports
+    read -ep "$(t "是否配置端口映射? (y/N): " "Configure port mappings? (y/N): ")" configure_ports
     if [[ "$configure_ports" =~ ^[Yy]$ ]]; then
-        read -ep "请输入要暴露的端口 (多个用空格分隔，如: 80 443 8080): " -ea PORTS
+        read -ep "$(t "请输入要暴露的端口 (多个用空格分隔，如: 80 443 8080): " "Enter ports to expose (space-separated, e.g. 80 443 8080): ")" -ea PORTS
         if [ ${#PORTS[@]} -gt 0 ]; then
             for port in "${PORTS[@]}"; do
                 echo "EXPOSE $port" >> "$DOCKERFILE_PATH"
@@ -404,9 +420,9 @@ configure_ports_and_env() {
     fi
 
     echo ""
-    read -ep "是否配置环境变量? (y/N): " configure_env
+    read -ep "$(t "是否配置环境变量? (y/N): " "Configure environment variables? (y/N): ")" configure_env
     if [[ "$configure_env" =~ ^[Yy]$ ]]; then
-        read -ep "请输入环境变量 (格式: KEY=VALUE，多个用空格分隔): " -ea ENV_VARS
+        read -ep "$(t "请输入环境变量 (格式: KEY=VALUE，多个用空格分隔): " "Enter environment variables (format: KEY=VALUE, space-separated): ")" -ea ENV_VARS
         if [ ${#ENV_VARS[@]} -gt 0 ]; then
             for env_var in "${ENV_VARS[@]}"; do
                 echo "ENV $env_var" >> "$DOCKERFILE_PATH"
@@ -424,9 +440,9 @@ create_dockerfile() {
     DOCKERFILE_PATH="$output_dir/$filename"
     local pkg_manager=$(detect_package_manager "$base_image")
 
-    print_info "正在创建 Dockerfile: $DOCKERFILE_PATH"
-    print_info "基础镜像: $base_image"
-    print_info "包管理器: $pkg_manager"
+    print_info "$(t "正在创建 Dockerfile: $DOCKERFILE_PATH" "Creating Dockerfile: $DOCKERFILE_PATH")"
+    print_info "$(t "基础镜像: $base_image" "Base image: $base_image")"
+    print_info "$(t "包管理器: $pkg_manager" "Package manager: $pkg_manager")"
 
     # 写入文件头
     cat > "$DOCKERFILE_PATH" << EOF
@@ -455,9 +471,9 @@ EOF
 
     # 配置工作目录
     echo ""
-    read -ep "是否设置工作目录? (y/N, 默认 /app): " set_workdir
+    read -ep "$(t "是否设置工作目录? (y/N, 默认 /app): " "Set working directory? (y/N, default /app): ")" set_workdir
     if [[ "$set_workdir" =~ ^[Yy]$ ]]; then
-        read -ep "请输入工作目录 [默认 /app]: " WORKDIR
+        read -ep "$(t "请输入工作目录 [默认 /app]: " "Enter working directory [default /app]: ")" WORKDIR
         WORKDIR=${WORKDIR:-/app}
     else
         WORKDIR="/app"
@@ -469,9 +485,9 @@ EOF
 
     # 配置启动命令
     echo ""
-    read -ep "是否配置启动命令? (y/N): " set_cmd
+    read -ep "$(t "是否配置启动命令? (y/N): " "Configure startup command? (y/N): ")" set_cmd
     if [[ "$set_cmd" =~ ^[Yy]$ ]]; then
-        read -ep "请输入启动命令 (如: python app.py 或 /bin/bash): " START_CMD
+        read -ep "$(t "请输入启动命令 (如: python app.py 或 /bin/bash): " "Enter startup command (e.g. python app.py or /bin/bash): ")" START_CMD
         if [ -n "$START_CMD" ]; then
             echo "" >> "$DOCKERFILE_PATH"
             echo "# 启动命令" >> "$DOCKERFILE_PATH"
@@ -481,13 +497,13 @@ EOF
 
     # 配置 COPY 命令
     echo ""
-    read -ep "是否配置 COPY 文件/目录? (y/N): " set_copy
+    read -ep "$(t "是否配置 COPY 文件/目录? (y/N): " "Configure COPY files/directories? (y/N): ")" set_copy
     if [[ "$set_copy" =~ ^[Yy]$ ]]; then
         echo ""
-        echo "请输入要拷贝的内容 (格式: 源路径 目标路径, 多组用空格分隔)"
-        echo "示例: ./src /app/src  或  ./config.json /app/config.json"
+        echo "$(t "请输入要拷贝的内容 (格式: 源路径 目标路径, 多组用空格分隔)" "Enter content to copy (format: source destination, multiple pairs separated by spaces)")"
+        echo "$(t "示例: ./src /app/src  或  ./config.json /app/config.json" "Example: ./src /app/src  or  ./config.json /app/config.json")"
         echo ""
-        read -ep "请输入: " -ea COPY_PATHS
+        read -ep "$(t "请输入: " "Enter: ")" -ea COPY_PATHS
         if [ ${#COPY_PATHS[@]} -gt 0 ]; then
             echo "" >> "$DOCKERFILE_PATH"
             echo "# 拷贝文件/目录" >> "$DOCKERFILE_PATH"
@@ -502,14 +518,14 @@ EOF
         fi
     fi
 
-    print_success "Dockerfile 创建成功!"
+    print_success "$(t "Dockerfile 创建成功!" "Dockerfile created successfully!")"
     echo ""
-    echo "文件位置: $DOCKERFILE_PATH"
+    echo "$(t "文件位置: $DOCKERFILE_PATH" "File location: $DOCKERFILE_PATH")"
     echo ""
-    echo "=== Dockerfile 内容预览 ==="
+    echo "$(t "=== Dockerfile 内容预览 ===" "=== Dockerfile Content Preview ===")"
     cat "$DOCKERFILE_PATH"
     echo ""
-    echo "=== 预览结束 ==="
+    echo "$(t "=== 预览结束 ===" "=== End of Preview ===")"
 }
 
 # 解析命令行参数
@@ -537,7 +553,7 @@ parse_args() {
                 exit 0
                 ;;
             *)
-                print_error "未知参数: $1"
+                print_error "$(t "未知参数: $1" "Unknown option: $1")"
                 show_usage
                 exit 1
                 ;;
@@ -546,7 +562,7 @@ parse_args() {
 
     # 验证输出目录
     if [ ! -d "$OUTPUT_DIR" ]; then
-        print_info "输出目录不存在，正在创建: $OUTPUT_DIR"
+        print_info "$(t "输出目录不存在，正在创建: $OUTPUT_DIR" "Output directory does not exist, creating: $OUTPUT_DIR")"
         mkdir -p "$OUTPUT_DIR"
     fi
 

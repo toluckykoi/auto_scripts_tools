@@ -6,6 +6,23 @@
 # @Update time :
 # @Description : 针对于 ros1 noetic docker 的初始化脚本
 
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 PARENT_DIR=$(dirname "$SCRIPT_DIR")
@@ -57,7 +74,7 @@ cp ./docker_ros_config/docker_ros_noetic/docker_sshd_config /etc/ssh/sshd_config
 
 su ros -c "pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple"
 
-echo "Initialization successful."
+echo "$(t "初始化成功。" "Initialization successful.")"
 su ros
 
 # 关于与宿主机的文件权限问题：

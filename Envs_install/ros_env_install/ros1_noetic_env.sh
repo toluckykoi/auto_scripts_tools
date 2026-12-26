@@ -5,12 +5,28 @@
 # @version     : bash
 # @Update time :
 # @Description : ros1 noetic 相关的环境依赖安装脚本
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
 
 # noetic 上失去维护
 # ros-$ROS_DISTRO-libuvc
 # ros-$ROS_DISTRO-ar-track-alvar
 
-echo "Ros 相关依赖安装..."
+echo "$(t "Ros 相关依赖安装..." "Installing ROS-related dependencies...")"
 
 # ROS
 sudo apt install -y ros-$ROS_DISTRO-cv-bridge

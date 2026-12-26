@@ -2,21 +2,33 @@
 # @Author      ：幸运锦鲤
 # @Time        : 2026-08-06 22:38:50
 # @version     : powershell
-# @Update time :
-# @Description : Auto Scripts Tools 一键脚本主程序 (Windows 版)
+# @Update time : 2026-12-26
+# @Description : Auto Scripts Tools 一键脚本主程序 (Windows 版, 默认中文，系统不支持中文时自动显示英文)
 #>
 
+
+# 加载公共多语言支持库 Common_Lib/i18n.ps1
+$__i18nDir = $PSScriptRoot
+while ($__i18nDir -and -not (Test-Path (Join-Path $__i18nDir "Common_Lib\i18n.ps1"))) {
+    $__i18nDir = Split-Path $__i18nDir -Parent
+}
+if (-not $__i18nDir) {
+    Write-Host "[X] 找不到公共库 Common_Lib/i18n.ps1，请确认仓库文件完整。" -ForegroundColor Red
+    exit 1
+}
+. (Join-Path $__i18nDir "Common_Lib\i18n.ps1")
+Remove-Variable __i18nDir -ErrorAction SilentlyContinue
 
 # ═══════════════════════════════════════════════════════════════
 #  平台检查
 # ═══════════════════════════════════════════════════════════════
 
 if ($PSVersionTable.PSVersion.Major -lt 5) {
-    Write-Host "[X] 需要 PowerShell 5.1 及以上版本" -ForegroundColor Red
+    Write-Host (T "[X] 需要 PowerShell 5.1 及以上版本" "[X] PowerShell 5.1 or later is required") -ForegroundColor Red
     exit 1
 }
 if ($IsLinux -or $IsMacOS) {
-    Write-Host "[X] 本脚本仅支持 Windows 平台，Linux/macOS 请使用 main.sh" -ForegroundColor Red
+    Write-Host (T "[X] 本脚本仅支持 Windows 平台，Linux/macOS 请使用 main.sh" "[X] This script supports Windows only; use main.sh on Linux/macOS") -ForegroundColor Red
     exit 1
 }
 
@@ -26,13 +38,6 @@ if ($IsLinux -or $IsMacOS) {
 
 $ROOT_PATH = $PSScriptRoot
 $VERSION = "v2.0.0"
-
-# 尝试设置控制台 UTF-8 输入/输出，避免中文乱码
-try {
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    [Console]::InputEncoding  = [System.Text.Encoding]::UTF8
-    $OutputEncoding = [System.Text.Encoding]::UTF8
-} catch {}
 
 # 控制台窗口标题
 try { $Host.UI.RawUI.WindowTitle = "Auto Scripts Tools $VERSION (Windows)" } catch {}
@@ -55,13 +60,13 @@ try {
 } catch {}
 
 if ($script:IsAdmin) {
-    $script:EnvTypeText  = "[管理员]"
+    $script:EnvTypeText  = T "[管理员]" "[Admin]"
     $script:EnvTypeColor = $C_GREEN
     $script:EnvWarn      = ""
 } else {
-    $script:EnvTypeText  = "[普通用户]"
+    $script:EnvTypeText  = T "[普通用户]" "[Standard User]"
     $script:EnvTypeColor = $C_CYAN
-    $script:EnvWarn      = "[!] 部分功能需要管理员权限，建议以管理员身份运行！"
+    $script:EnvWarn      = T "[!] 部分功能需要管理员权限，建议以管理员身份运行！" "[!] Some features require administrator privileges. Please run as Administrator."
 }
 
 # 子脚本所使用的 PowerShell 解释器
@@ -170,7 +175,8 @@ function Write-SubMenuItem {
 function Write-Footer {
     Write-BoxSep
     Write-BoxLine @( (New-Seg "0" $C_YELLOW), (New-Seg " / "), (New-Seg "b" $C_YELLOW),
-                     (New-Seg " = 返回上级    "), (New-Seg "q" $C_YELLOW), (New-Seg " = 退出程序") )
+                     (New-Seg (T " = 返回上级    " " = Back    ")), (New-Seg "q" $C_YELLOW),
+                     (New-Seg (T " = 退出程序" " = Quit")) )
     Write-BoxBottom
 }
 
@@ -178,17 +184,17 @@ function Show-MainHeader {
     Clear-Host
     Write-BoxTop
     Write-BoxEmpty
-    Write-BoxCenter @( (New-Seg "Auto Scripts Tools 一键脚本主界面 " $C_GREEN), (New-Seg $VERSION $C_WHITE) )
+    Write-BoxCenter @( (New-Seg (T "Auto Scripts Tools 一键脚本主界面 " "Auto Scripts Tools Main Menu ") $C_GREEN), (New-Seg $VERSION $C_WHITE) )
     Write-BoxEmpty
     Write-BoxSep
-    Write-BoxLine @( (New-Seg "检测到当前环境："),
+    Write-BoxLine @( (New-Seg (T "检测到当前环境：" "Detected environment: ")),
                      (New-Seg $script:EnvTypeText $script:EnvTypeColor),
                      (New-Seg "  $script:OsCaption" "Gray") )
     if ($script:EnvWarn) {
         Write-BoxLine @( (New-Seg $script:EnvWarn $C_YELLOW) )
     }
     Write-BoxSep
-    Write-BoxLine @( (New-Seg "编号 | 功能分类" $C_WHITE) )
+    Write-BoxLine @( (New-Seg (T "编号 | 功能分类" "No. | Category") $C_WHITE) )
     Write-BoxSep
 }
 
@@ -199,7 +205,7 @@ function Show-SectionHeader {
     Write-BoxCenter @( (New-Seg "Auto Scripts Tools" $C_GREEN) )
     Write-BoxLine @( (New-Seg $Title $C_WHITE) )
     Write-BoxSep
-    Write-BoxLine @( (New-Seg "编号 | 功能说明" $C_WHITE) )
+    Write-BoxLine @( (New-Seg (T "编号 | 功能说明" "No. | Description") $C_WHITE) )
     Write-BoxSep
 }
 
@@ -209,7 +215,7 @@ function Show-SectionHeader {
 
 function Wait-KeyPress {
     Write-Host ""
-    Write-Host ">>> 按任意键返回菜单..." -NoNewline -ForegroundColor $C_YELLOW
+    Write-Host (T ">>> 按任意键返回菜单..." ">>> Press any key to return to menu...") -NoNewline -ForegroundColor $C_YELLOW
     try {
         if ([Console]::IsInputRedirected) {
             # 输入被重定向 (如管道) 时 ReadKey 会阻塞，退化为读取一行
@@ -225,13 +231,14 @@ function Wait-KeyPress {
 
 # 读取菜单选项；Ctrl+C 时给出与 main.sh trap 一致的提示
 function Read-MenuChoice {
-    param([string]$Prompt = "请输入序号")
+    param([string]$Prompt = "")
+    if (-not $Prompt) { $Prompt = T "请输入序号" "Enter number" }
     $val = ""
     try {
         $val = Read-Host $Prompt
     } catch {
         Write-Host ""
-        Write-Host "[!] 使用 q 键退出，不要用 Ctrl+C 哦~" -ForegroundColor $C_YELLOW
+        Write-Host (T "[!] 使用 q 键退出，不要用 Ctrl+C 哦~" "[!] Use q to quit instead of Ctrl+C") -ForegroundColor $C_YELLOW
         Start-Sleep -Milliseconds 800
         return ""
     }
@@ -254,15 +261,15 @@ function Invoke-Script {
 
     Clear-Host
     Write-BoxTop
-    Write-BoxLine @( (New-Seg "=> 正在启动: $Script" $C_PURPLE) )
+    Write-BoxLine @( (New-Seg (T "=> 正在启动: $Script" "=> Running: $Script") $C_PURPLE) )
     Write-BoxBottom
     Write-Host ""
 
     $scriptPath = Join-Path (Join-Path $ROOT_PATH $Dir) $Script
     if (-not (Test-Path $scriptPath)) {
-        Write-Host "[X] 错误: 脚本不存在 -- $scriptPath" -ForegroundColor $C_RED
+        Write-Host (T "[X] 错误: 脚本不存在 -- $scriptPath" "[X] Error: script not found -- $scriptPath") -ForegroundColor $C_RED
         Write-Host ""
-        Write-Host "请检查仓库文件是否完整。" -ForegroundColor $C_YELLOW
+        Write-Host (T "请检查仓库文件是否完整。" "Please check that the repository files are complete.") -ForegroundColor $C_YELLOW
         Wait-KeyPress
         return
     }
@@ -277,14 +284,15 @@ function Invoke-Script {
                     $exitCode = $LASTEXITCODE
                 } else {
                     # 当前非管理员：通过 UAC 提升权限，在新窗口中执行
-                    $cmd = "& '$scriptPath'; Write-Host ''; Write-Host '>>> 执行结束，按回车键关闭此窗口...' -ForegroundColor Yellow; Read-Host"
+                    $closeHint = T ">>> 执行结束，按回车键关闭此窗口..." ">>> Finished. Press Enter to close this window..."
+                    $cmd = "& '$scriptPath'; Write-Host ''; Write-Host '$closeHint' -ForegroundColor Yellow; Read-Host"
                     $argStr = "-NoProfile -ExecutionPolicy Bypass -Command `"$cmd`""
                     try {
-                        Write-Host "[!] 此功能需要管理员权限，正在请求 UAC 提权..." -ForegroundColor $C_YELLOW
+                        Write-Host (T "[!] 此功能需要管理员权限，正在请求 UAC 提权..." "[!] Administrator privileges required, requesting UAC elevation...") -ForegroundColor $C_YELLOW
                         Start-Process -FilePath $script:ChildPSExe -Verb RunAs -ArgumentList $argStr -Wait
                     } catch {
                         Write-Host ""
-                        Write-Host "[X] 管理员授权已取消或提权失败" -ForegroundColor $C_RED
+                        Write-Host (T "[X] 管理员授权已取消或提权失败" "[X] Administrator authorization cancelled or elevation failed") -ForegroundColor $C_RED
                         $exitCode = 1
                     }
                 }
@@ -296,7 +304,7 @@ function Invoke-Script {
                     & $pyCmd.Source $scriptPath
                     $exitCode = $LASTEXITCODE
                 } else {
-                    Write-Host "[X] 未检测到 python，请先安装 Python" -ForegroundColor $C_RED
+                    Write-Host (T "[X] 未检测到 python，请先安装 Python" "[X] Python not found, please install Python first") -ForegroundColor $C_RED
                     $exitCode = 1
                 }
             }
@@ -311,9 +319,9 @@ function Invoke-Script {
 
     Write-Host ""
     if ($exitCode -eq 0) {
-        Write-Host "[OK] 脚本执行结束 (退出码: $exitCode)" -ForegroundColor $C_GREEN
+        Write-Host (T "[OK] 脚本执行结束 (退出码: $exitCode)" "[OK] Script finished (exit code: $exitCode)") -ForegroundColor $C_GREEN
     } else {
-        Write-Host "[X] 脚本执行异常 (退出码: $exitCode)" -ForegroundColor $C_RED
+        Write-Host (T "[X] 脚本执行异常 (退出码: $exitCode)" "[X] Script failed (exit code: $exitCode)") -ForegroundColor $C_RED
     }
     Wait-KeyPress
 }
@@ -329,30 +337,34 @@ function Invoke-Script {
 function Show-QuickSysInfo {
     Clear-Host
     Write-BoxTop
-    Write-BoxCenter @( (New-Seg "系统基本信息" $C_GREEN) )
+    Write-BoxCenter @( (New-Seg (T "系统基本信息" "System Information") $C_GREEN) )
     Write-BoxBottom
     Write-Host ""
     try {
         $os  = Get-CimInstance -ClassName Win32_OperatingSystem
         $cs  = Get-CimInstance -ClassName Win32_ComputerSystem
         $cpu = Get-CimInstance -ClassName Win32_Processor
-        Write-Host "操作系统     ：$($os.Caption)"
-        Write-Host "计算机名     ：$($cs.Name)"
-        Write-Host "当前用户     ：$env:USERDOMAIN\$env:USERNAME"
-        Write-Host "处理器       ：$($cpu.Name)"
-        Write-Host "逻辑核心数   ：$($cpu.NumberOfLogicalProcessors)"
-        Write-Host "物理内存     ：$([math]::Round($cs.TotalPhysicalMemory / 1GB, 2)) GB"
+        Write-Host "$(T '操作系统     ：' 'OS           : ')$($os.Caption)"
+        Write-Host "$(T '计算机名     ：' 'Computer Name: ')$($cs.Name)"
+        Write-Host "$(T '当前用户     ：' 'Current User : ')$env:USERDOMAIN\$env:USERNAME"
+        Write-Host "$(T '处理器       ：' 'CPU          : ')$($cpu.Name)"
+        Write-Host "$(T '逻辑核心数   ：' 'Logical Cores: ')$($cpu.NumberOfLogicalProcessors)"
+        Write-Host "$(T '物理内存     ：' 'Memory       : ')$([math]::Round($cs.TotalPhysicalMemory / 1GB, 2)) GB"
         Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType=3" | ForEach-Object {
             $free  = [math]::Round($_.FreeSpace / 1GB, 2)
             $total = [math]::Round($_.Size / 1GB, 2)
-            Write-Host "磁盘 $($_.DeviceID)     ：总容量 $total GB / 可用 $free GB"
+            if ($script:UI_LANG -eq "en") {
+                Write-Host "Disk $($_.DeviceID): Total $total GB / Free $free GB"
+            } else {
+                Write-Host "磁盘 $($_.DeviceID)     ：总容量 $total GB / 可用 $free GB"
+            }
         }
-        Write-Host "启动时间     ：$($os.LastBootUpTime)"
+        Write-Host "$(T '启动时间     ：' 'Boot Time    : ')$($os.LastBootUpTime)"
         $up = (Get-Date) - $os.LastBootUpTime
-        Write-Host "运行时长     ：$($up.Days) 天 $($up.Hours) 小时 $($up.Minutes) 分钟"
-        Write-Host "PowerShell   ：$($PSVersionTable.PSVersion.ToString())"
+        Write-Host "$(T '运行时长     ：' 'Uptime       : ')$($up.Days) $(T '天' 'days') $($up.Hours) $(T '小时' 'h') $($up.Minutes) $(T '分钟' 'min')"
+        Write-Host "$(T 'PowerShell   ：' 'PowerShell   : ')$($PSVersionTable.PSVersion.ToString())"
     } catch {
-        Write-Host "[X] 获取系统信息失败: $($_.Exception.Message)" -ForegroundColor $C_RED
+        Write-Host "$(T '[X] 获取系统信息失败: ' '[X] Failed to get system information: ')$($_.Exception.Message)" -ForegroundColor $C_RED
     }
     Wait-KeyPress
 }
@@ -361,43 +373,43 @@ function Show-QuickSysInfo {
 function Invoke-MkfileManager {
     $mkPath = Join-Path $ROOT_PATH "Windows_platform\Mkfile_Manager.ps1"
     if (-not (Test-Path $mkPath)) {
-        Write-Host "[X] 错误: 脚本不存在 -- $mkPath" -ForegroundColor $C_RED
+        Write-Host (T "[X] 错误: 脚本不存在 -- $mkPath" "[X] Error: script not found -- $mkPath") -ForegroundColor $C_RED
         Wait-KeyPress
         return
     }
 
     Clear-Host
     Write-BoxTop
-    Write-BoxCenter @( (New-Seg "mkfile_manager -- 创建/管理脚本文件模板" $C_GREEN) )
+    Write-BoxCenter @( (New-Seg (T "mkfile_manager -- 创建/管理脚本文件模板" "mkfile_manager -- script template manager") $C_GREEN) )
     Write-BoxBottom
     Write-Host ""
-    Write-Host "  1) 创建新脚本文件 (-c)      支持 .sh / .py / .ps1"
-    Write-Host "  2) 更新文件的 @Update time (-u)"
-    Write-Host "  0) 返回"
+    Write-Host (T "  1) 创建新脚本文件 (-c)      支持 .sh / .py / .ps1" "  1) Create new script file (-c)    supports .sh / .py / .ps1")
+    Write-Host (T "  2) 更新文件的 @Update time (-u)" "  2) Update file's @Update time (-u)")
+    Write-Host (T "  0) 返回" "  0) Back")
     Write-Host ""
 
-    $op = Read-MenuChoice "请选择操作"
+    $op = Read-MenuChoice (T "请选择操作" "Select operation")
     $didWork = $false
 
     Push-Location $ROOT_PATH
     try {
         switch ($op) {
             "1" {
-                $fname = Read-Host "请输入要创建的文件名 (如 hello.ps1)"
-                $desc  = Read-Host "请输入脚本描述 (可留空)"
+                $fname = Read-Host (T "请输入要创建的文件名 (如 hello.ps1)" "Enter file name to create (e.g. hello.ps1)")
+                $desc  = Read-Host (T "请输入脚本描述 (可留空)" "Enter script description (optional)")
                 if ($fname.Trim()) {
                     & $script:ChildPSExe -NoProfile -ExecutionPolicy Bypass -File $mkPath -c $fname.Trim() -d $desc
                 } else {
-                    Write-Host "[X] 文件名不能为空，已取消" -ForegroundColor $C_RED
+                    Write-Host (T "[X] 文件名不能为空，已取消" "[X] File name cannot be empty, cancelled") -ForegroundColor $C_RED
                 }
                 $didWork = $true
             }
             "2" {
-                $fname = Read-Host "请输入目标文件路径"
+                $fname = Read-Host (T "请输入目标文件路径" "Enter target file path")
                 if ($fname.Trim()) {
                     & $script:ChildPSExe -NoProfile -ExecutionPolicy Bypass -File $mkPath -u $fname.Trim()
                 } else {
-                    Write-Host "[X] 文件路径不能为空，已取消" -ForegroundColor $C_RED
+                    Write-Host (T "[X] 文件路径不能为空，已取消" "[X] File path cannot be empty, cancelled") -ForegroundColor $C_RED
                 }
                 $didWork = $true
             }
@@ -405,7 +417,7 @@ function Invoke-MkfileManager {
         }
     } catch {
         Write-Host ""
-        Write-Host "[!] 使用 q 键退出，不要用 Ctrl+C 哦~" -ForegroundColor $C_YELLOW
+        Write-Host (T "[!] 使用 q 键退出，不要用 Ctrl+C 哦~" "[!] Use q to quit instead of Ctrl+C") -ForegroundColor $C_YELLOW
         Start-Sleep -Milliseconds 800
         $didWork = $true
     } finally {
@@ -422,9 +434,9 @@ function Invoke-MkfileManager {
 # ---- 1. 系统信息查询 ----
 function Show-SysInfoMenu {
     while ($true) {
-        Show-SectionHeader "[1] 系统信息查询"
-        Write-SubMenuItem "1" "查看系统综合信息 (System_Info)"
-        Write-SubMenuItem "2" "快速获取系统基本信息 (内置)"
+        Show-SectionHeader (T "[1] 系统信息查询" "[1] System Info")
+        Write-SubMenuItem "1" (T "查看系统综合信息 (System_Info)" "View full system info (System_Info)")
+        Write-SubMenuItem "2" (T "快速获取系统基本信息 (内置)" "Quick system basic info (built-in)")
         Write-Footer
 
         $choice = Read-MenuChoice
@@ -441,11 +453,11 @@ function Show-SysInfoMenu {
 # ---- 2. 开发环境管理 ----
 function Show-DevEnvMenu {
     while ($true) {
-        Show-SectionHeader "[2] 开发环境管理"
-        Write-SubMenuItem "1" "安装 MinGW-w64 (C/C++ 编译环境) [需管理员]"
-        Write-SubMenuItem "2" "安装 Go 语言环境 (Go 官方二进制包) [需管理员]"
-        Write-SubMenuItem "3" "安装 Rust 语言环境 (rustup 官方工具链)"
-        Write-SubMenuItem "4" "安装 Flutter SDK (官方二进制包) [需管理员]"
+        Show-SectionHeader (T "[2] 开发环境管理" "[2] Dev Environment")
+        Write-SubMenuItem "1" (T "安装 MinGW-w64 (C/C++ 编译环境) [需管理员]" "Install MinGW-w64 (C/C++ toolchain) [Admin]")
+        Write-SubMenuItem "2" (T "安装 Go 语言环境 (Go 官方二进制包) [需管理员]" "Install Go (official binary) [Admin]")
+        Write-SubMenuItem "3" (T "安装 Rust 语言环境 (rustup 官方工具链)" "Install Rust (rustup toolchain)")
+        Write-SubMenuItem "4" (T "安装 Flutter SDK (官方二进制包) [需管理员]" "Install Flutter SDK (official binary) [Admin]")
         Write-Footer
 
         $choice = Read-MenuChoice
@@ -464,9 +476,9 @@ function Show-DevEnvMenu {
 # ---- 3. 实用工具箱 ----
 function Show-ToolsMenu {
     while ($true) {
-        Show-SectionHeader "[3] 实用工具箱"
-        Write-SubMenuItem "1" "PowerShell 运行环境测试 (Powershell_Test)"
-        Write-SubMenuItem "2" "mkfile_manager -- 创建/管理脚本文件模板"
+        Show-SectionHeader (T "[3] 实用工具箱" "[3] Toolbox")
+        Write-SubMenuItem "1" (T "PowerShell 运行环境测试 (Powershell_Test)" "PowerShell environment test (Powershell_Test)")
+        Write-SubMenuItem "2" (T "mkfile_manager -- 创建/管理脚本文件模板" "mkfile_manager -- script template manager")
         Write-Footer
 
         $choice = Read-MenuChoice
@@ -488,7 +500,7 @@ function Exit-Safe {
     Clear-Host
     Write-BoxTop
     Write-BoxEmpty
-    Write-BoxCenter @( (New-Seg "感谢使用 Auto Scripts Tools，再见！" $C_WHITE) )
+    Write-BoxCenter @( (New-Seg (T "感谢使用 Auto Scripts Tools，再见！" "Thank you for using Auto Scripts Tools, goodbye!") $C_WHITE) )
     Write-BoxEmpty
     Write-BoxBottom
     Write-Host ""
@@ -502,15 +514,15 @@ function Exit-Safe {
 function Show-MainMenu {
     while ($true) {
         Show-MainHeader
-        Write-MenuItem "1" "系统信息查询"     "查看系统综合信息 (硬件/软件/网络)"
-        Write-MenuItem "2" "开发环境管理"     "MinGW-w64、Go、Rust、Flutter 语言环境安装"
-        Write-MenuItem "3" "实用工具箱"       "PowerShell 环境测试、脚本文件模板管理"
+        Write-MenuItem "1" (T "系统信息查询" "System Info")     (T "查看系统综合信息 (硬件/软件/网络)" "View full system info (hardware/software/network)")
+        Write-MenuItem "2" (T "开发环境管理" "Dev Environment") (T "MinGW-w64、Go、Rust、Flutter 语言环境安装" "Install MinGW-w64, Go, Rust, Flutter toolchains")
+        Write-MenuItem "3" (T "实用工具箱" "Toolbox")           (T "PowerShell 环境测试、脚本文件模板管理" "PowerShell environment test, script template manager")
         Write-BoxSep
-        Write-BoxLine @( (New-Seg "  "), (New-Seg "q" $C_RED), (New-Seg "   | "), (New-Seg "退出程序" $C_RED) )
+        Write-BoxLine @( (New-Seg "  "), (New-Seg "q" $C_RED), (New-Seg "   | "), (New-Seg (T "退出程序" "Quit") $C_RED) )
         Write-BoxBottom
         Write-Host ""
 
-        $choice = Read-MenuChoice "请输入序号进入"
+        $choice = Read-MenuChoice (T "请输入序号进入" "Enter menu number")
         switch ($choice) {
             "1" { Show-SysInfoMenu }
             "2" { Show-DevEnvMenu }

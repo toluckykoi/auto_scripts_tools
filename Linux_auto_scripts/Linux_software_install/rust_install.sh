@@ -6,6 +6,23 @@
 # @Update time : 2026-11-08
 # @Description : Rust 安装脚本 - 使用 rustup 官方工具链安装
 
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
 set -euo pipefail
 
 # 颜色定义
@@ -33,7 +50,7 @@ case "$ARCH" in
     armv7l)   RUST_TARGET="armv7-unknown-linux-gnueabihf" ;;
     armv6l)   RUST_TARGET="arm-unknown-linux-gnueabihf" ;;
     *)
-        echo -e "${RED}[ERROR]${NC} 不支持的架构: $ARCH"
+        echo -e "${RED}[ERROR]${NC} $(t "不支持的架构: $ARCH" "Unsupported architecture: $ARCH")"
         exit 1
         ;;
 esac
@@ -47,43 +64,43 @@ log_error() { echo -e "${RED}[ERROR]${NC} $*"; }
 # 显示帮助信息
 show_help() {
     cat << EOF
-用法: $0 [选项]
+$(t "用法: $0 [选项]" "Usage: $0 [options]")
 
-选项:
-    -v, --toolchain VERSION   指定 rustup 工具链 (默认: $DEFAULT_TOOLCHAIN)
-                              如: stable / beta / nightly / 1.75.0
-    -p, --profile PROFILE     指定安装配置 minimal/default/complete (默认: default)
-    -m, --mirror MIRROR       rustup 下载源 official/rsproxy/ustc/tuna/auto (默认: official)
-                              auto 自动探测可用镜像; 下载失败会自动回退 rsproxy -> 官方
-    --no-proxy                不配置 cargo 国内镜像 (默认配置)
-    -y, --yes                 跳过确认提示
-    --dry-run                 仅显示将要执行的操作，不实际执行
-    -h, --help                显示此帮助信息
+$(t "选项:" "Options:")
+    -v, --toolchain VERSION   $(t "指定 rustup 工具链 (默认: $DEFAULT_TOOLCHAIN)" "Specify rustup toolchain (default: $DEFAULT_TOOLCHAIN)")
+                              $(t "如: stable / beta / nightly / 1.75.0" "e.g.: stable / beta / nightly / 1.75.0")
+    -p, --profile PROFILE     $(t "指定安装配置 minimal/default/complete (默认: default)" "Specify installation profile minimal/default/complete (default: default)")
+    -m, --mirror MIRROR       $(t "rustup 下载源 official/rsproxy/ustc/tuna/auto (默认: official)" "rustup download source official/rsproxy/ustc/tuna/auto (default: official)")
+                              $(t "auto 自动探测可用镜像; 下载失败会自动回退 rsproxy -> 官方" "auto auto-detects an available mirror; falls back to rsproxy -> official on download failure")
+    --no-proxy                $(t "不配置 cargo 国内镜像 (默认配置)" "Do not configure cargo China mirror (configured by default)")
+    -y, --yes                 $(t "跳过确认提示" "Skip confirmation prompt")
+    --dry-run                 $(t "仅显示将要执行的操作，不实际执行" "Show actions to be performed only, do not execute")
+    -h, --help                $(t "显示此帮助信息" "Show this help message")
 
-示例:
-    $0                          # 安装最新 stable 工具链
-    $0 -v 1.75.0                # 安装指定版本工具链
-    $0 -v nightly               # 安装 nightly 工具链
-    $0 -p minimal               # 最小化安装 (仅 rustc/cargo/rustup)
-    $0 -m ustc                  # 使用中科大镜像安装并配置 cargo 镜像
-    $0 -m rsproxy               # 使用 rsproxy (字节) 镜像安装并配置 cargo 镜像
-    $0 -m auto                  # 自动探测可用国内镜像
-    $0 --no-proxy               # 安装但不在 ~/.cargo/config.toml 配置镜像
-    $0 --dry-run                # 预览安装步骤
+$(t "示例:" "Examples:")
+    $0                          $(t "# 安装最新 stable 工具链" "# Install latest stable toolchain")
+    $0 -v 1.75.0                $(t "# 安装指定版本工具链" "# Install a specific toolchain version")
+    $0 -v nightly               $(t "# 安装 nightly 工具链" "# Install nightly toolchain")
+    $0 -p minimal               $(t "# 最小化安装 (仅 rustc/cargo/rustup)" "# Minimal installation (rustc/cargo/rustup only)")
+    $0 -m ustc                  $(t "# 使用中科大镜像安装并配置 cargo 镜像" "# Install using USTC mirror and configure cargo mirror")
+    $0 -m rsproxy               $(t "# 使用 rsproxy (字节) 镜像安装并配置 cargo 镜像" "# Install using rsproxy (ByteDance) mirror and configure cargo mirror")
+    $0 -m auto                  $(t "# 自动探测可用国内镜像" "# Auto-detect an available China mirror")
+    $0 --no-proxy               $(t "# 安装但不在 ~/.cargo/config.toml 配置镜像" "# Install without configuring a mirror in ~/.cargo/config.toml")
+    $0 --dry-run                $(t "# 预览安装步骤" "# Preview installation steps")
 
-环境变量:
-    TOOLCHAIN                  覆盖默认工具链
-    RUSTUP_PROFILE             覆盖默认 profile
-    RUSTUP_DIST_SERVER         覆盖 Rust 发行版下载地址 (含工具链发布)
-    RUSTUP_UPDATE_ROOT         覆盖 rustup 自身更新地址
+$(t "环境变量:" "Environment variables:")
+    TOOLCHAIN                  $(t "覆盖默认工具链" "Override the default toolchain")
+    RUSTUP_PROFILE             $(t "覆盖默认 profile" "Override the default profile")
+    RUSTUP_DIST_SERVER         $(t "覆盖 Rust 发行版下载地址 (含工具链发布)" "Override Rust distribution download URL (including toolchain releases)")
+    RUSTUP_UPDATE_ROOT         $(t "覆盖 rustup 自身更新地址" "Override rustup self-update URL")
 
-说明:
-    - 使用官方 rustup-init 程序安装，rustup 管理工具链 (rustc/cargo/clippy 等)
-    - 默认安装到 ~/.cargo 和 ~/.rustup，无需 root 权限
-    - 检测到已安装 Rust 时会询问是否重新安装，-y/--yes 可跳过询问直接重装
-    - 自动配置 shell 配置文件 (source ~/.cargo/env)，支持 bash/zsh
-    - 国内镜像同时覆盖 rustup 下载与 crates.io 依赖源
-    - 卸载: rustup self uninstall
+$(t "说明:" "Notes:")
+    $(t "- 使用官方 rustup-init 程序安装，rustup 管理工具链 (rustc/cargo/clippy 等)" "- Installs using the official rustup-init program; rustup manages toolchains (rustc/cargo/clippy, etc.)")
+    $(t "- 默认安装到 ~/.cargo 和 ~/.rustup，无需 root 权限" "- Installs to ~/.cargo and ~/.rustup by default; no root permission required")
+    $(t "- 检测到已安装 Rust 时会询问是否重新安装，-y/--yes 可跳过询问直接重装" "- Prompts before reinstalling when Rust is already installed; -y/--yes skips the prompt and reinstalls directly")
+    $(t "- 自动配置 shell 配置文件 (source ~/.cargo/env)，支持 bash/zsh" "- Automatically configures shell config files (source ~/.cargo/env), supports bash/zsh")
+    $(t "- 国内镜像同时覆盖 rustup 下载与 crates.io 依赖源" "- China mirrors cover both rustup downloads and crates.io dependency sources")
+    $(t "- 卸载: rustup self uninstall" "- Uninstall: rustup self uninstall")
 EOF
 }
 
@@ -119,7 +136,7 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
-            log_error "未知选项: $1"
+            log_error "$(t "未知选项: $1" "Unknown option: $1")"
             show_help
             exit 1
             ;;
@@ -160,7 +177,7 @@ case "$MIRROR" in
         RUSTUP_DIST_SERVER=""
         RUSTUP_UPDATE_ROOT=""
         CARGO_MIRROR_URL=""
-        log_info "自动探测可用国内镜像源..."
+        log_info "$(t "自动探测可用国内镜像源..." "Auto-detecting available China mirrors...")"
         # 探测函数：有 curl 用 curl，否则用 wget
         if command -v curl &>/dev/null; then
             probe_url() { curl -sfI --max-time 8 "$1" >/dev/null 2>&1; }
@@ -200,14 +217,14 @@ case "$MIRROR" in
                 RUSTUP_UPDATE_ROOT="$c_update"
                 CARGO_MIRROR_URL="$c_cargo"
                 MIRROR="$candidate"
-                log_success "已选择可用镜像: $candidate ($RUSTUP_DIST_SERVER)"
+                log_success "$(t "已选择可用镜像: $candidate ($RUSTUP_DIST_SERVER)" "Selected available mirror: $candidate ($RUSTUP_DIST_SERVER)")"
                 break
             fi
-            log_warn "镜像 $candidate 不可用，尝试下一个..."
+            log_warn "$(t "镜像 $candidate 不可用，尝试下一个..." "Mirror $candidate unavailable, trying next...")"
         done
         # 全部不可用则回退官方
         if [[ -z "$RUSTUP_INIT_URL" ]]; then
-            log_warn "所有国内镜像均不可用，回退官方源"
+            log_warn "$(t "所有国内镜像均不可用，回退官方源" "All China mirrors are unavailable, falling back to official source")"
             RUSTUP_INIT_URL="https://static.rust-lang.org/rustup"
             RUSTUP_DIST_SERVER="https://static.rust-lang.org"
             RUSTUP_UPDATE_ROOT="https://static.rust-lang.org/rustup"
@@ -216,7 +233,7 @@ case "$MIRROR" in
         fi
         ;;
     *)
-        log_error "不支持的镜像源: $MIRROR (可选: official/rsproxy/ustc/tuna/auto)"
+        log_error "$(t "不支持的镜像源: $MIRROR (可选: official/rsproxy/ustc/tuna/auto)" "Unsupported mirror: $MIRROR (options: official/rsproxy/ustc/tuna/auto)")"
         exit 1
         ;;
 esac
@@ -240,25 +257,25 @@ CARGO_HOME="${REAL_HOME}/.cargo"
 validate_options() {
     if [[ ! "$TOOLCHAIN" =~ ^(stable|beta|nightly|[0-9]+\.[0-9]+(\.[0-9]+)?)$ ]] && \
        [[ ! "$TOOLCHAIN" =~ ^(stable|beta|nightly)-[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
-        log_error "无效的工具链: $TOOLCHAIN (可选: stable/beta/nightly/版本号/日期版本)"
+        log_error "$(t "无效的工具链: $TOOLCHAIN (可选: stable/beta/nightly/版本号/日期版本)" "Invalid toolchain: $TOOLCHAIN (options: stable/beta/nightly/version number/dated version)")"
         exit 1
     fi
     if [[ ! "$PROFILE" =~ ^(minimal|default|complete)$ ]]; then
-        log_error "无效的 profile: $PROFILE (可选: minimal/default/complete)"
+        log_error "$(t "无效的 profile: $PROFILE (可选: minimal/default/complete)" "Invalid profile: $PROFILE (options: minimal/default/complete)")"
         exit 1
     fi
 }
 
 # 预检查
 preflight_check() {
-    log_info "开始预检查..."
+    log_info "$(t "开始预检查..." "Starting preflight checks...")"
 
     # 检查必要工具 (wget 或 curl 至少一个)
     local has_wget=false has_curl=false
     command -v wget &>/dev/null && has_wget=true
     command -v curl &>/dev/null && has_curl=true
     if [[ "$has_wget" != "true" && "$has_curl" != "true" ]]; then
-        log_error "缺少必要工具: wget 或 curl (请先安装其中之一)"
+        log_error "$(t "缺少必要工具: wget 或 curl (请先安装其中之一)" "Missing required tool: wget or curl (please install one of them first)")"
         exit 1
     fi
 
@@ -272,50 +289,50 @@ preflight_check() {
         local installed_toolchains
         installed_toolchains=$("$head_rustup" toolchain list 2>/dev/null | grep -oE '^[a-z0-9.-]+' || true)
 
-        log_warn "检测到已安装的 Rust: ${installed_ver:-未知版本} ($head_rustup)"
+        log_warn "$(t "检测到已安装的 Rust: " "Detected installed Rust: ")${installed_ver:-$(t "未知版本" "unknown version")} ($head_rustup)"
         if echo "$installed_toolchains" | grep -qx "$TOOLCHAIN"; then
-            log_info "目标工具链 $TOOLCHAIN 已存在"
+            log_info "$(t "目标工具链 $TOOLCHAIN 已存在" "Target toolchain $TOOLCHAIN already exists")"
         else
-            log_info "目标工具链 $TOOLCHAIN 尚未安装"
+            log_info "$(t "目标工具链 $TOOLCHAIN 尚未安装" "Target toolchain $TOOLCHAIN is not installed yet")"
         fi
 
         if [[ "$DRY_RUN" == "true" ]]; then
-            log_info "[DRY-RUN] 真实运行时会询问是否重新安装"
+            log_info "$(t "[DRY-RUN] 真实运行时会询问是否重新安装" "[DRY-RUN] Would prompt whether to reinstall in a real run")"
             return
         fi
 
         # 已安装则询问是否重新安装（-y/--yes 跳过询问，直接重装）
         if [[ "$SKIP_CONFIRM" != "true" ]]; then
-            read -rp "是否重新安装 Rust ${TOOLCHAIN}? [y/N] " -n 1
+            read -rp "$(t "是否重新安装 Rust ${TOOLCHAIN}? [y/N] " "Reinstall Rust ${TOOLCHAIN}? [y/N] ")" -n 1
             echo
             if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-                log_info "已取消，保留现有安装"
-                log_info "如需升级现有工具链: rustup update $TOOLCHAIN"
+                log_info "$(t "已取消，保留现有安装" "Cancelled, keeping existing installation")"
+                log_info "$(t "如需升级现有工具链: rustup update $TOOLCHAIN" "To upgrade the existing toolchain: rustup update $TOOLCHAIN")"
                 exit 0
             fi
         else
-            log_info "检测到 -y/--yes 参数，直接重新安装"
+            log_info "$(t "检测到 -y/--yes 参数，直接重新安装" "-y/--yes option detected, reinstalling directly")"
         fi
-        log_success "预检查通过（将重新安装）"
+        log_success "$(t "预检查通过（将重新安装）" "Preflight checks passed (will reinstall)")"
         return
     fi
 
-    log_success "预检查通过"
+    log_success "$(t "预检查通过" "Preflight checks passed")"
 }
 
 # 显示安装计划
 show_plan() {
     cat << EOF
 ========================================
-Rust 安装计划
+$(t "Rust 安装计划" "Rust Installation Plan")
 ========================================
-工具链:        ${TOOLCHAIN} (profile: ${PROFILE})
-架构:          ${ARCH} (${RUST_TARGET})
-安装位置:      ~/.cargo (rustup: ~/.rustup)
-下载地址:      ${RUSTUP_INIT_URL}/dist/${RUST_TARGET}/rustup-init
-下载源:        ${MIRROR}
-配置 cargo 镜像: ${CONFIGURE_CARGO_MIRROR}
-模拟运行:      ${DRY_RUN}
+$(t "工具链:        ${TOOLCHAIN} (profile: ${PROFILE})" "Toolchain:     ${TOOLCHAIN} (profile: ${PROFILE})")
+$(t "架构:          ${ARCH} (${RUST_TARGET})" "Architecture:  ${ARCH} (${RUST_TARGET})")
+$(t "安装位置:      ~/.cargo (rustup: ~/.rustup)" "Install path:  ~/.cargo (rustup: ~/.rustup)")
+$(t "下载地址:      ${RUSTUP_INIT_URL}/dist/${RUST_TARGET}/rustup-init" "Download URL:  ${RUSTUP_INIT_URL}/dist/${RUST_TARGET}/rustup-init")
+$(t "下载源:        ${MIRROR}" "Source:        ${MIRROR}")
+$(t "配置 cargo 镜像: ${CONFIGURE_CARGO_MIRROR}" "Configure cargo mirror: ${CONFIGURE_CARGO_MIRROR}")
+$(t "模拟运行:      ${DRY_RUN}" "Dry run:       ${DRY_RUN}")
 ========================================
 EOF
 }
@@ -343,7 +360,7 @@ try_download() {
 # 下载 rustup-init（自动回退：当前源 -> rsproxy -> 官方）
 download_rustup_init() {
     local init_url="${RUSTUP_INIT_URL}/dist/${RUST_TARGET}/rustup-init"
-    log_info "下载 rustup-init (${RUST_TARGET})..."
+    log_info "$(t "下载 rustup-init (${RUST_TARGET})..." "Downloading rustup-init (${RUST_TARGET})...")"
 
     run_cmd "mkdir -p \"$DOWNLOAD_DIR\""
     if [[ "$DRY_RUN" == "true" ]]; then
@@ -373,18 +390,18 @@ download_rustup_init() {
         local url="${fb_init[$i]}/dist/${RUST_TARGET}/rustup-init"
         # 跳过空地址与重复的当前源
         [[ -z "${fb_init[$i]}" ]] && continue
-        log_info "尝试下载: $url"
+        log_info "$(t "尝试下载: $url" "Trying download: $url")"
         rm -f "$DOWNLOAD_DIR/rustup-init"
         if try_download "$url" "$DOWNLOAD_DIR/rustup-init" && [[ -s "$DOWNLOAD_DIR/rustup-init" ]]; then
             idx=$i
             break
         fi
-        log_warn "下载失败，尝试下一个源..."
+        log_warn "$(t "下载失败，尝试下一个源..." "Download failed, trying next source...")"
     done
 
     if [[ "$idx" -lt 0 ]]; then
-        log_error "所有源下载均失败，请检查网络连接"
-        log_error "可尝试: $0 --mirror auto 自动选择可用镜像"
+        log_error "$(t "所有源下载均失败，请检查网络连接" "All sources failed to download. Please check your network connection")"
+        log_error "$(t "可尝试: $0 --mirror auto 自动选择可用镜像" "Try: $0 --mirror auto to auto-select an available mirror")"
         exit 1
     fi
 
@@ -397,12 +414,12 @@ download_rustup_init() {
         2) CARGO_MIRROR_URL="" ;;                                   # 回退到官方，不配置镜像
     esac
     chmod +x "$DOWNLOAD_DIR/rustup-init"
-    log_success "下载完成: $DOWNLOAD_DIR/rustup-init (来自 ${fb_init[$idx]})"
+    log_success "$(t "下载完成: $DOWNLOAD_DIR/rustup-init (来自 ${fb_init[$idx]})" "Download complete: $DOWNLOAD_DIR/rustup-init (from ${fb_init[$idx]})")"
 }
 
 # 安装 Rust（以目标用户身份执行，确保安装到真实用户的 home）
 install_rust() {
-    log_info "安装 Rust 工具链 ${TOOLCHAIN} (profile: ${PROFILE})..."
+    log_info "$(t "安装 Rust 工具链 ${TOOLCHAIN} (profile: ${PROFILE})..." "Installing Rust toolchain ${TOOLCHAIN} (profile: ${PROFILE})...")"
 
     # 以目标用户身份执行 rustup-init（sudo 安装时切回真实用户，root 直接执行）
     local run_as=""
@@ -424,18 +441,18 @@ install_rust() {
          --default-toolchain "$TOOLCHAIN" \
          --profile "$PROFILE" \
          --no-modify-path; then
-        log_error "安装失败，请查看上方错误信息"
+        log_error "$(t "安装失败，请查看上方错误信息" "Installation failed. Please check the error message above")"
         exit 1
     fi
     # 释放目标用户目录的写权限（rustup 默认创建的 umask 会影响用户后续操作）
     chown -R "$REAL_USER" "$REAL_HOME/.rustup" "$REAL_HOME/.cargo" 2>/dev/null || true
 
-    log_success "Rust 安装完成"
+    log_success "$(t "Rust 安装完成" "Rust installation complete")"
 }
 
 # 配置环境变量 (source $CARGO_HOME/env)
 configure_env() {
-    log_info "配置环境变量..."
+    log_info "$(t "配置环境变量..." "Configuring environment variables...")"
 
     local shell_rc=""
     local user_shell="${SHELL##*/}"
@@ -450,14 +467,14 @@ configure_env() {
 
     # 安全校验：env 文件必须真实存在，避免写入悬空路径导致 bash 报错
     if [[ "$DRY_RUN" != "true" && ! -f "$CARGO_HOME/env" ]]; then
-        log_error "未找到 $CARGO_HOME/env，安装可能未完成"
-        log_error "请确认 rustup-init 已成功执行（可手动运行: ls $CARGO_HOME/bin）"
+        log_error "$(t "未找到 $CARGO_HOME/env，安装可能未完成" "$CARGO_HOME/env not found, installation may be incomplete")"
+        log_error "$(t "请确认 rustup-init 已成功执行（可手动运行: ls $CARGO_HOME/bin）" "Please confirm rustup-init ran successfully (you can run manually: ls $CARGO_HOME/bin)")"
         return 1
     fi
 
     # 检查是否已配置 - 先清理旧配置
     if grep -q 'cargo/env' "$shell_rc" 2>/dev/null; then
-        log_warn "检测到旧的 Rust 环境变量配置，将替换为新配置"
+        log_warn "$(t "检测到旧的 Rust 环境变量配置，将替换为新配置" "Old Rust environment configuration detected, replacing with new configuration")"
         sed -i '/# Rust 环境变量/,/^\. .*\.cargo\/env$/d' "$shell_rc"
     fi
 
@@ -474,7 +491,7 @@ configure_env() {
 . "$CARGO_HOME/env"
 EOF
     fi
-    log_success "环境变量已添加到 $shell_rc (用户: $REAL_USER)"
+    log_success "$(t "环境变量已添加到 $shell_rc (用户: $REAL_USER)" "Environment variables added to $shell_rc (user: $REAL_USER)")"
 
     # 当前会话生效
     if [[ "$DRY_RUN" != "true" && -f "$CARGO_HOME/env" ]]; then
@@ -486,19 +503,19 @@ EOF
 # 配置 cargo 国内镜像 (~/.cargo/config.toml)
 configure_cargo_mirror() {
     if [[ "$CONFIGURE_CARGO_MIRROR" != "true" || "$MIRROR" == "official" ]]; then
-        log_info "跳过 cargo 国内镜像配置"
+        log_info "$(t "跳过 cargo 国内镜像配置" "Skipping cargo China mirror configuration")"
         return
     fi
 
     local cargo_dir="$REAL_HOME/.cargo"
     local config_file="$cargo_dir/config.toml"
 
-    log_info "配置 cargo 国内镜像 ($MIRROR): ${CARGO_MIRROR_URL}"
+    log_info "$(t "配置 cargo 国内镜像 ($MIRROR): ${CARGO_MIRROR_URL}" "Configuring cargo China mirror ($MIRROR): ${CARGO_MIRROR_URL}")"
 
     run_cmd "mkdir -p \"$cargo_dir\""
 
     if [[ "$DRY_RUN" == "true" ]]; then
-        echo -e "${YELLOW}[DRY-RUN]${NC} 写入 $config_file:"
+        echo -e "${YELLOW}[DRY-RUN]${NC} $(t "写入" "Writing") $config_file:"
         echo -e "  # Rust crates.io 镜像配置 (由 rust_install.sh 生成)"
         echo -e "  [source.crates-io]"
         echo -e "  replace-with = 'mirror'"
@@ -511,10 +528,10 @@ configure_cargo_mirror() {
     if [[ -f "$config_file" ]] && grep -q '\[source\.crates-io\]' "$config_file" \
        && [[ ! -f "${config_file}.bak" ]]; then
         cp "$config_file" "${config_file}.bak"
-        log_warn "已备份原配置文件到 ${config_file}.bak"
+        log_warn "$(t "已备份原配置文件到 ${config_file}.bak" "Backed up original config file to ${config_file}.bak")"
     elif [[ -f "$cargo_dir/config" ]] && [[ ! -f "$config_file" ]]; then
         cp "$cargo_dir/config" "${config_file}.bak"
-        log_warn "检测到旧版配置文件 $cargo_dir/config，已备份到 ${config_file}.bak"
+        log_warn "$(t "检测到旧版配置文件 $cargo_dir/config，已备份到 ${config_file}.bak" "Legacy config file $cargo_dir/config detected, backed up to ${config_file}.bak")"
     fi
 
     # 移除旧的 crates-io 镜像配置块，避免残留冲突
@@ -533,13 +550,13 @@ replace-with = 'mirror'
 registry = "$CARGO_MIRROR_URL"
 EOF
 
-    log_success "cargo 镜像配置完成: $config_file"
-    log_info "如需还原: mv ${config_file}.bak $config_file (若存在)"
+    log_success "$(t "cargo 镜像配置完成: $config_file" "cargo mirror configuration complete: $config_file")"
+    log_info "$(t "如需还原: mv ${config_file}.bak $config_file (若存在)" "To restore: mv ${config_file}.bak $config_file (if it exists)")"
 }
 
 # 验证安装
 verify_installation() {
-    log_info "验证安装..."
+    log_info "$(t "验证安装..." "Verifying installation...")"
 
     if [[ "$DRY_RUN" == "true" ]]; then
         log_info "[DRY-RUN] rustc --version"
@@ -551,18 +568,18 @@ verify_installation() {
     local bin_dir="$CARGO_HOME/bin"
 
     if [[ -x "$bin_dir/rustc" ]]; then
-        log_success "rustc 版本: $("$bin_dir/rustc" --version)"
+        log_success "$(t "rustc 版本: " "rustc version: ")$("$bin_dir/rustc" --version)"
     else
-        log_error "rustc 验证失败，请检查安装"
+        log_error "$(t "rustc 验证失败，请检查安装" "rustc verification failed. Please check the installation")"
         exit 1
     fi
 
     if [[ -x "$bin_dir/cargo" ]]; then
-        log_success "cargo 版本: $("$bin_dir/cargo" --version)"
+        log_success "$(t "cargo 版本: " "cargo version: ")$("$bin_dir/cargo" --version)"
     fi
     if [[ -x "$bin_dir/rustup" ]]; then
-        log_success "rustup 版本: $("$bin_dir/rustup" --version)"
-        log_info "已安装工具链: $("$bin_dir/rustup" toolchain list | tr '\n' ' ')"
+        log_success "$(t "rustup 版本: " "rustup version: ")$("$bin_dir/rustup" --version)"
+        log_info "$(t "已安装工具链: " "Installed toolchains: ")$("$bin_dir/rustup" toolchain list | tr '\n' ' ')"
     fi
 }
 
@@ -570,14 +587,14 @@ verify_installation() {
 cleanup() {
     if [[ -d "$DOWNLOAD_DIR" ]]; then
         run_cmd "rm -rf \"$DOWNLOAD_DIR\""
-        log_info "临时文件已清理"
+        log_info "$(t "临时文件已清理" "Temporary files cleaned up")"
     fi
 }
 
 # 主函数
 main() {
     echo -e "${BLUE}========================================${NC}"
-    echo -e "${BLUE}     Rust 安装脚本 (rustup 官方工具链)${NC}"
+    echo -e "${BLUE}     $(t "Rust 安装脚本 (rustup 官方工具链)" "Rust Installation Script (Official rustup Toolchain)")${NC}"
     echo -e "${BLUE}========================================${NC}"
     echo
 
@@ -586,7 +603,7 @@ main() {
     show_plan
 
     if [[ "$DRY_RUN" == "true" ]]; then
-        log_info "模拟运行模式，不执行实际操作"
+        log_info "$(t "模拟运行模式，不执行实际操作" "Dry-run mode, no actual operations will be performed")"
         echo
     fi
 
@@ -599,24 +616,24 @@ main() {
 
     echo
     echo -e "${GREEN}========================================${NC}"
-    echo -e "${GREEN}     安装完成！${NC}"
+    echo -e "${GREEN}     $(t "安装完成！" "Installation complete!")${NC}"
     echo -e "${GREEN}========================================${NC}"
     echo
-    echo -e "请运行以下命令使环境变量立即生效:"
-    echo -e "  ${YELLOW}source ~/.cargo/env${NC}  (或重新打开终端)"
+    echo -e "$(t "请运行以下命令使环境变量立即生效:" "Run the following command to apply environment variables immediately:")"
+    echo -e "  ${YELLOW}source ~/.cargo/env${NC}  $(t "(或重新打开终端)" "(or reopen the terminal)")"
     echo
-    echo -e "验证安装:"
+    echo -e "$(t "验证安装:" "Verify installation:")"
     echo -e "  ${YELLOW}rustc --version${NC}"
     echo -e "  ${YELLOW}cargo --version${NC}"
     echo
-    echo -e "开始编程:"
+    echo -e "$(t "开始编程:" "Start coding:")"
     echo -e "  ${YELLOW}cargo new hello_world && cd hello_world${NC}"
     echo -e "  ${YELLOW}cargo run${NC}"
     echo
-    echo -e "常用命令:"
-    echo -e "  ${YELLOW}rustup update${NC}            升级工具链"
-    echo -e "  ${YELLOW}rustup component add rustfmt${NC}  安装 rustfmt 格式化组件 (默认已含)"
-    echo -e "  ${YELLOW}rustup self uninstall${NC}    卸载 Rust"
+    echo -e "$(t "常用命令:" "Common commands:")"
+    echo -e "  ${YELLOW}rustup update${NC}            $(t "升级工具链" "Update toolchain")"
+    echo -e "  ${YELLOW}rustup component add rustfmt${NC}  $(t "安装 rustfmt 格式化组件 (默认已含)" "Install rustfmt formatting component (included by default)")"
+    echo -e "  ${YELLOW}rustup self uninstall${NC}    $(t "卸载 Rust" "Uninstall Rust")"
 }
 
 # 捕获中断信号

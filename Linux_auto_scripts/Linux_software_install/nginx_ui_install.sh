@@ -6,8 +6,24 @@
 # @Update time :
 # @Description : 优化nginx_ui的安装
 
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
 
-[ $(id -u) -gt 0 ] && echo "权限不足,请用root用户执行此脚本,不是root用户请使用 sudo xxx.sh 执行" && exit 1
+
+[ $(id -u) -gt 0 ] && echo "$(t "权限不足,请用root用户执行此脚本,不是root用户请使用 sudo xxx.sh 执行" "Permission denied. Please run this script as root, or use sudo xxx.sh.")" && exit 1
 
 
 function env_check() {
@@ -22,7 +38,7 @@ function env_check() {
         # CentOS 7
         sudo yum install -y nginx
     else
-        echo "Unsupported package manager"
+        echo "$(t "不支持的包管理器" "Unsupported package manager")"
         exit 1
     fi
 }

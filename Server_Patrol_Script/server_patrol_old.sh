@@ -12,7 +12,23 @@ IPADDR=$(ifconfig eth0|grep 'inet addr'|awk -F '[ :]' '{print $13}')
 export PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin:/root/bin
 source /etc/profile
 
-[ $(id -u) -gt 0 ] && echo "请用root用户执行此脚本！" && exit 1
+# ═══════════════════════════════════════════════════════════════
+#  加载公共多语言支持库 Common_Lib/i18n.sh
+#  默认中文；系统不支持中文时自动显示英文
+#  可通过环境变量手动指定: AST_LANG=zh 或 AST_LANG=en
+# ═══════════════════════════════════════════════════════════════
+_i18n_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+while [ "$_i18n_dir" != "/" ] && [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; do
+    _i18n_dir="$(dirname "$_i18n_dir")"
+done
+if [ ! -f "$_i18n_dir/Common_Lib/i18n.sh" ]; then
+    echo "[X] 找不到公共库 Common_Lib/i18n.sh，请确认仓库文件完整。" >&2
+    exit 1
+fi
+source "$_i18n_dir/Common_Lib/i18n.sh"
+unset _i18n_dir
+
+[ $(id -u) -gt 0 ] && echo "$(t "请用root用户执行此脚本！" "Please run this script as root!")" && exit 1
 centosVersion=$(awk '{print $(NF-1)}' /etc/redhat-release)
 VERSION="2022-04-26"
 
@@ -72,23 +88,23 @@ report_JDK="" #JDK版本 ok
 function version(){
 echo ""
 echo ""
-echo "系统巡检脚本：Version $VERSION"
+echo "$(t "系统巡检脚本：Version $VERSION" "System Inspection Script: Version $VERSION")"
 }
 
 function getCpuStatus(){
 echo ""
 echo ""
-echo "############################ CPU检查 #############################"
+echo "$(t "############################ CPU检查 #############################" "############################ CPU Check #############################")"
 Physical_CPUs=$(grep "physical id" /proc/cpuinfo| sort | uniq | wc -l)
 Virt_CPUs=$(grep "processor" /proc/cpuinfo | wc -l)
 CPU_Kernels=$(grep "cores" /proc/cpuinfo|uniq| awk -F ': ' '{print $2}')
 CPU_Type=$(grep "model name" /proc/cpuinfo | awk -F ': ' '{print $2}' | sort | uniq)
 CPU_Arch=$(uname -m)
-echo "物理CPU个数:$Physical_CPUs"
-echo "逻辑CPU个数:$Virt_CPUs"
-echo "每CPU核心数:$CPU_Kernels"
-echo " CPU型号:$CPU_Type"
-echo " CPU架构:$CPU_Arch"
+echo "$(t "物理CPU个数:$Physical_CPUs" "Physical CPUs:$Physical_CPUs")"
+echo "$(t "逻辑CPU个数:$Virt_CPUs" "Logical CPUs:$Virt_CPUs")"
+echo "$(t "每CPU核心数:$CPU_Kernels" "Cores per CPU:$CPU_Kernels")"
+echo "$(t " CPU型号:$CPU_Type" " CPU model:$CPU_Type")"
+echo "$(t " CPU架构:$CPU_Arch" " CPU architecture:$CPU_Arch")"
 #报表信息
 report_CPUs=$Virt_CPUs #CPU数量
 report_CPUType=$CPU_Type #CPU类型
@@ -98,7 +114,7 @@ report_Arch=$CPU_Arch #CPU架构
 function getMemStatus(){
 echo ""
 echo ""
-echo "############################ 内存检查 ############################"
+echo "$(t "############################ 内存检查 ############################" "############################ Memory Check ############################")"
 if [[ $centosVersion < 7 ]];then
 free -mo
 else
@@ -116,7 +132,7 @@ report_MemUsedPercent="$(awk "BEGIN {if($MemTotal==0){printf 100}else{printf \"%
 function getDiskStatus(){
 echo ""
 echo ""
-echo "############################ 磁盘检查 ############################"
+echo "$(t "############################ 磁盘检查 ############################" "############################ Disk Check ############################")"
 df -hiP | sed 's/Mounted on/Mounted/'> /tmp/inode
 df -hTP | sed 's/Mounted on/Mounted/'> /tmp/disk
 join /tmp/disk /tmp/inode | awk '{print $1,$2,"|",$3,$4,$5,$6,"|",$8,$9,$10,$11,"|",$12}'| column -t
@@ -143,7 +159,7 @@ report_InodeUsedPercent="$inodeusedpercent""%" #Inode使用率%
 function getSystemStatus(){
 echo ""
 echo ""
-echo "############################ 系统检查 ############################"
+echo "$(t "############################ 系统检查 ############################" "############################ System Check ############################")"
 if [ -e /etc/sysconfig/i18n ];then
 default_LANG="$(grep "LANG=" /etc/sysconfig/i18n | grep -v "^#" | awk -F '"' '{print $2}')"
 else
@@ -157,15 +173,15 @@ Hostname=$(uname -n)
 SELinux=$(/usr/sbin/sestatus | grep "SELinux status: " | awk '{print $3}')
 LastReboot=$(who -b | awk '{print $3,$4}')
 uptime=$(uptime | sed 's/.*up \([^,]*\), .*/\1/')
-echo " 系统：$OS"
-echo " 发行版本：$Release"
-echo " 内核：$Kernel"
-echo " 主机名：$Hostname"
+echo "$(t " 系统：$OS" " OS: $OS")"
+echo "$(t " 发行版本：$Release" " Release: $Release")"
+echo "$(t " 内核：$Kernel" " Kernel: $Kernel")"
+echo "$(t " 主机名：$Hostname" " Hostname: $Hostname")"
 echo " SELinux：$SELinux"
-echo "语言/编码：$default_LANG"
-echo " 当前时间：$(date +'%F %T')"
-echo " 最后启动：$LastReboot"
-echo " 运行时间：$uptime"
+echo "$(t "语言/编码：$default_LANG" "Language/Encoding: $default_LANG")"
+echo "$(t " 当前时间：$(date +'%F %T')" " Current time: $(date +'%F %T')")"
+echo "$(t " 最后启动：$LastReboot" " Last boot: $LastReboot")"
+echo "$(t " 运行时间：$uptime" " Uptime: $uptime")"
 #报表信息
 report_DateTime=$(date +"%F %T") #日期
 report_Hostname="$Hostname" #主机名
@@ -182,7 +198,7 @@ export LANG="$default_LANG"
 function getServiceStatus(){
 echo ""
 echo ""
-echo "############################ 服务检查 ############################"
+echo "$(t "############################ 服务检查 ############################" "############################ Service Check ############################")"
 echo ""
 if [[ $centosVersion > 7 ]];then
 conf=$(systemctl list-unit-files --type=service --state=enabled --no-pager | grep "enabled")
@@ -197,11 +213,11 @@ process=$(/sbin/service --status-all 2>/dev/null | grep -E "is running|正在运
 report_SelfInitiatedService="$(echo "$conf" | wc -l)" #自启动服务数量
 report_RuningService="$(echo "$process" | wc -l)" #运行中服务数量
 fi
-echo "服务配置"
+echo "$(t "服务配置" "Service configuration")"
 echo "--------"
 echo "$conf" | column -t
 echo ""
-echo "正在运行的服务"
+echo "$(t "正在运行的服务" "Running services")"
 echo "--------------"
 echo "$process"
 
@@ -211,7 +227,7 @@ echo "$process"
 function getAutoStartStatus(){
 echo ""
 echo ""
-echo "############################ 自启动检查 ##########################"
+echo "$(t "############################ 自启动检查 ##########################" "############################ Startup Check ##########################")"
 conf=$(grep -v "^#" /etc/rc.d/rc.local| sed '/^$/d')
 echo "$conf"
 #报表信息
@@ -221,14 +237,14 @@ report_SelfInitiatedProgram="$(echo $conf | wc -l)" #自启动程序数量
 function getLoginStatus(){
 echo ""
 echo ""
-echo "############################ 登录检查 ############################"
+echo "$(t "############################ 登录检查 ############################" "############################ Login Check ############################")"
 last | head
 }
 
 function getNetworkStatus(){
 echo ""
 echo ""
-echo "############################ 网络检查 ############################"
+echo "$(t "############################ 网络检查 ############################" "############################ Network Check ############################")"
 if [[ $centosVersion < 7 ]];then
 /sbin/ifconfig -a | grep -v packets | grep -v collisions | grep -v inet6
 else
@@ -238,7 +254,7 @@ fi
 GATEWAY=$(ip route | grep default | awk '{print $3}')
 DNS=$(grep nameserver /etc/resolv.conf| grep -v "#" | awk '{print $2}' | tr '\n' ',' | sed 's/,$//')
 echo ""
-echo "网关：$GATEWAY "
+echo "$(t "网关：$GATEWAY " "Gateway: $GATEWAY ")"
 echo " DNS：$DNS"
 #报表信息
 IP=$(ip -f inet addr | grep -v 127.0.0.1 | grep inet | awk '{print $NF,$2}' | tr '\n' ',' | sed 's/,$//')
@@ -252,7 +268,7 @@ report_DNS="$DNS" #DNS
 function getListenStatus(){
 echo ""
 echo ""
-echo "############################ 监听检查 ############################"
+echo "$(t "############################ 监听检查 ############################" "############################ Listen Check ############################")"
 TCPListen=$(ss -ntul | column -t)
 echo "$TCPListen"
 #报表信息
@@ -262,7 +278,7 @@ report_Listen="$(echo "$TCPListen"| sed '1d' | awk '/tcp/ {print $5}' | awk -F: 
 function getCronStatus(){
 echo ""
 echo ""
-echo "############################ 计划任务检查 ########################"
+echo "$(t "############################ 计划任务检查 ########################" "############################ Crontab Check ########################")"
 Crontab=0
 for shell in $(grep -v "/sbin/nologin" /etc/shells);do
 for user in $(grep "$shell" /etc/passwd| awk -F: '{print $1}');do
@@ -286,7 +302,7 @@ report_Crontab="$Crontab" #计划任务数
 function getHowLongAgo(){
 # 计算一个时间戳离现在有多久了
 datetime="$*"
-[ -z "$datetime" ] && echo "错误的参数：getHowLongAgo() $*"
+[ -z "$datetime" ] && echo "$(t "错误的参数：getHowLongAgo() $*" "Invalid argument: getHowLongAgo() $*")"
 Timestamp=$(date +%s -d "$datetime") #转化为时间戳
 Now_Timestamp=$(date +%s)
 Difference_Timestamp=$(($Now_Timestamp-$Timestamp))
@@ -304,7 +320,7 @@ do
 let Difference_Timestamp=Difference_Timestamp-sec_in_hour
 let hours++
 done
-echo "$days 天 $hours 小时前"
+echo "$(t "$days 天 $hours 小时前" "$days day(s) $hours hour(s) ago")"
 }
 
 function getUserLastLogin(){
@@ -320,7 +336,7 @@ while(( $thisYear >= $oldesYear));do
 loginBeforeToday=$(last $username | grep $username | wc -l)
 loginBeforeNewYearsDayOfThisYear=$(last $username -t $thisYear"0101000000" | grep $username | wc -l)
 if [ $loginBeforeToday -eq 0 ];then
-echo "从未登录过"
+echo "$(t "从未登录过" "Never logged in")"
 break
 elif [ $loginBeforeToday -gt $loginBeforeNewYearsDayOfThisYear ];then
 lastDateTime=$(last -i $username | head -n1 | awk '{for(i=4;i<(NF-2);i++)printf"%s ",$i}')" $thisYear" #格式如: Sat Nov 2 20:33 2015
@@ -337,14 +353,14 @@ done
 function getUserStatus(){
 echo ""
 echo ""
-echo "############################ 用户检查 ############################"
+echo "$(t "############################ 用户检查 ############################" "############################ User Check ############################")"
 #/etc/passwd 最后修改时间
 pwdfile="$(cat /etc/passwd)"
 Modify=$(stat /etc/passwd | grep Modify | tr '.' ' ' | awk '{print $2,$3}')
 
-echo "/etc/passwd 最后修改时间：$Modify ($(getHowLongAgo $Modify))"
+echo "$(t "/etc/passwd 最后修改时间：$Modify ($(getHowLongAgo $Modify))" "/etc/passwd last modified: $Modify ($(getHowLongAgo $Modify))")"
 echo ""
-echo "特权用户"
+echo "$(t "特权用户" "Privileged users")"
 echo "--------"
 RootUser=""
 for user in $(echo "$pwdfile" | awk -F: '{print $1}');do
@@ -354,11 +370,11 @@ RootUser="$RootUser,$user"
 fi
 done
 echo ""
-echo "用户列表"
+echo "$(t "用户列表" "User list")"
 echo "--------"
 USERs=0
 echo "$(
-echo "用户名 UID GID HOME SHELL 最后一次登录"
+echo "$(t "用户名 UID GID HOME SHELL 最后一次登录" "Username UID GID HOME SHELL Last login")"
 for shell in $(grep -v "/sbin/nologin" /etc/shells);do
 for username in $(grep "$shell" /etc/passwd| awk -F: '{print $1}');do
 userLastLogin="$(getUserLastLogin $username)"
@@ -368,7 +384,7 @@ let USERs=USERs+$(echo "$pwdfile" | grep "$shell"| wc -l)
 done
 )" | column -t
 echo ""
-echo "空密码用户"
+echo "$(t "空密码用户" "Users with empty password")"
 echo "----------"
 USEREmptyPassword=""
 for shell in $(grep -v "/sbin/nologin" /etc/shells);do
@@ -381,7 +397,7 @@ fi
 done
 done
 echo ""
-echo "相同ID的用户"
+echo "$(t "相同ID的用户" "Users with duplicate UID")"
 echo "------------"
 USERTheSameUID=""
 UIDs=$(cut -d: -f3 /etc/passwd | sort | uniq -c | awk '$1>1{print $2}')
@@ -404,24 +420,24 @@ report_RootUser=$(echo $RootUser | sed 's/^,//') #特权用户
 function getPasswordStatus {
 echo ""
 echo ""
-echo "############################ 密码检查 ############################"
+echo "$(t "############################ 密码检查 ############################" "############################ Password Check ############################")"
 pwdfile="$(cat /etc/passwd)"
 echo ""
-echo "密码过期检查"
+echo "$(t "密码过期检查" "Password expiry check")"
 echo "------------"
 result=""
 for shell in $(grep -v "/sbin/nologin" /etc/shells);do
 for user in $(echo "$pwdfile" | grep "$shell" | cut -d: -f1);do
 get_expiry_date=$(/usr/bin/chage -l $user | grep 'Password expires' | cut -d: -f2)
 if [[ $get_expiry_date = ' never' || $get_expiry_date = 'never' ]];then
-printf "%-15s 永不过期\n" $user
+printf "$(t "%-15s 永不过期\n" "%-15s never expires\n")" $user
 result="$result,$user:never"
 else
 password_expiry_date=$(date -d "$get_expiry_date" "+%s")
 current_date=$(date "+%s")
 diff=$(($password_expiry_date-$current_date))
 let DAYS=$(($diff/(60*60*24)))
-printf "%-15s %s天后过期\n" $user $DAYS
+printf "$(t "%-15s %s天后过期\n" "%-15s expires in %s days\n")" $user $DAYS
 result="$result,$user:$DAYS days"
 fi
 done
@@ -429,7 +445,7 @@ done
 report_PasswordExpiry=$(echo $result | sed 's/^,//')
 
 echo ""
-echo "密码策略检查"
+echo "$(t "密码策略检查" "Password policy check")"
 echo "------------"
 grep -v "#" /etc/login.defs | grep -E "PASS_MAX_DAYS|PASS_MIN_DAYS|PASS_MIN_LEN|PASS_WARN_AGE"
 
@@ -439,7 +455,7 @@ grep -v "#" /etc/login.defs | grep -E "PASS_MAX_DAYS|PASS_MIN_DAYS|PASS_MIN_LEN|
 function getSudoersStatus(){
 echo ""
 echo ""
-echo "############################ Sudoers检查 #########################"
+echo "$(t "############################ Sudoers检查 #########################" "############################ Sudoers Check #########################")"
 conf=$(grep -v "^#" /etc/sudoers| grep -v "^Defaults" | sed '/^$/d')
 echo "$conf"
 echo ""
@@ -450,28 +466,28 @@ report_Sudoers="$(echo $conf | wc -l)"
 function getInstalledStatus(){
 echo ""
 echo ""
-echo "############################ 软件检查 ############################"
+echo "$(t "############################ 软件检查 ############################" "############################ Software Check ############################")"
 rpm -qa --last | head | column -t
 }
 
 function getProcessStatus(){
 echo ""
 echo ""
-echo "############################ 进程检查 ############################"
+echo "$(t "############################ 进程检查 ############################" "############################ Process Check ############################")"
 if [ $(ps -ef | grep defunct | grep -v grep | wc -l) -ge 1 ];then
 echo ""
-echo "僵尸进程";
+echo "$(t "僵尸进程" "Zombie processes")";
 echo "--------"
 ps -ef | head -n1
 ps -ef | grep defunct | grep -v grep
 fi
 echo ""
-echo "内存占用TOP10"
+echo "$(t "内存占用TOP10" "Top 10 by memory usage")"
 echo "-------------"
 echo -e "PID %MEM RSS COMMAND
 $(ps aux | awk '{print $2, $4, $6, $11}' | sort -k3rn | head -n 10 )"| column -t
 echo ""
-echo "CPU占用TOP10"
+echo "$(t "CPU占用TOP10" "Top 10 by CPU usage")"
 echo "------------"
 top b -n1 | head -17 | tail -11
 #报表信息
@@ -481,7 +497,7 @@ report_DefunctProsess="$(ps -ef | grep defunct | grep -v grep|wc -l)"
 function getJDKStatus(){
 echo ""
 echo ""
-echo "############################ JDK检查 #############################"
+echo "$(t "############################ JDK检查 #############################" "############################ JDK Check #############################")"
 java -version 2>/dev/null
 if [ $? -eq 0 ];then
 java -version 2>&1
@@ -493,8 +509,8 @@ report_JDK="$(java -version 2>&1 | grep version | awk '{print $1,$3}' | tr -d '"
 function getSyslogStatus(){
 echo ""
 echo ""
-echo "############################ syslog检查 ##########################"
-echo "服务状态：$(getState rsyslog)"
+echo "$(t "############################ syslog检查 ##########################" "############################ syslog Check ##########################")"
+echo "$(t "服务状态：$(getState rsyslog)" "Service status: $(getState rsyslog)")"
 echo ""
 echo "/etc/rsyslog.conf"
 echo "-----------------"
@@ -505,7 +521,7 @@ report_Syslog="$(getState rsyslog)"
 function getFirewallStatus(){
 echo ""
 echo ""
-echo "############################ 防火墙检查 ##########################"
+echo "$(t "############################ 防火墙检查 ##########################" "############################ Firewall Check ##########################")"
 #防火墙状态，策略等
 if [[ $centosVersion < 7 ]];then
 /etc/init.d/iptables status >/dev/null 2>&1
@@ -535,9 +551,9 @@ function getSNMPStatus(){
 #SNMP服务状态，配置等
 echo ""
 echo ""
-echo "############################ SNMP检查 ############################"
+echo "$(t "############################ SNMP检查 ############################" "############################ SNMP Check ############################")"
 status="$(getState snmpd)"
-echo "服务状态：$status"
+echo "$(t "服务状态：$status" "Service status: $status")"
 echo ""
 if [ -e /etc/snmp/snmpd.conf ];then
 echo "/etc/snmp/snmpd.conf"
@@ -572,27 +588,27 @@ function getSSHStatus(){
 #SSHD服务状态，配置,受信任主机等
 echo ""
 echo ""
-echo "############################ SSH检查 #############################"
+echo "$(t "############################ SSH检查 #############################" "############################ SSH Check #############################")"
 #检查受信任主机
 pwdfile="$(cat /etc/passwd)"
-echo "服务状态：$(getState sshd)"
+echo "$(t "服务状态：$(getState sshd)" "Service status: $(getState sshd)")"
 Protocol_Version=$(cat /etc/jiankongjioaben/sshd_config | grep Protocol | awk '{print $2}')
-echo "SSH协议版本：$Protocol_Version"
+echo "$(t "SSH协议版本：$Protocol_Version" "SSH protocol version: $Protocol_Version")"
 echo ""
-echo "信任主机"
+echo "$(t "信任主机" "Trusted hosts")"
 echo "--------"
 authorized=0
 for user in $(echo "$pwdfile" | grep /bin/bash | awk -F: '{print $1}');do
 authorize_file=$(echo "$pwdfile" | grep -w $user | awk -F: '{printf $6"/.jiankongjioaben/authorized_keys"}')
 authorized_host=$(cat $authorize_file 2>/dev/null | awk '{print $3}' | tr '\n' ',' | sed 's/,$//')
 if [ ! -z $authorized_host ];then
-echo "$user 授权 \"$authorized_host\" 无密码访问"
+echo "$(t "$user 授权 \"$authorized_host\" 无密码访问" "$user authorized \"$authorized_host\" for passwordless access")"
 fi
 let authorized=authorized+$(cat $authorize_file 2>/dev/null | awk '{print $3}'|wc -l)
 done
 
 echo ""
-echo "是否允许ROOT远程登录"
+echo "$(t "是否允许ROOT远程登录" "Permit root remote login")"
 echo "--------------------"
 config=$(cat /etc/jiankongjioaben/sshd_config | grep PermitRootLogin)
 firstChar=${config:0:1}
@@ -617,9 +633,9 @@ function getNTPStatus(){
 #NTP服务状态，当前时间，配置等
 echo ""
 echo ""
-echo "############################ NTP检查 #############################"
+echo "$(t "############################ NTP检查 #############################" "############################ NTP Check #############################")"
 if [ -e /etc/ntp.conf ];then
-echo "服务状态：$(getState ntpd)"
+echo "$(t "服务状态：$(getState ntpd)" "Service status: $(getState ntpd)")"
 echo ""
 echo "/etc/ntp.conf"
 echo "-------------"
@@ -683,7 +699,7 @@ curl -l -H "Content-type: application/json" -X POST -d "$json" "$uploadHostDaily
 
 function getchage_file_24h()
 {
-echo "############################ 文件检查 #############################"
+echo "$(t "############################ 文件检查 #############################" "############################ File Check #############################")"
     check2=$(find / -name '*.sh' -mtime -1)
 check21=$(find / -name '*.asp' -mtime -1)
 check22=$(find / -name '*.php' -mtime -1)
@@ -696,7 +712,7 @@ check10=$(cat /etc/crontab)
 check12=$(ls -alt /usr/bin | head -10)
 cat <<EOF
 
-############################查看所有被修改过的文件返回最近24小时内的############################
+$(t "############################查看所有被修改过的文件返回最近24小时内的############################" "############################Files modified in the last 24 hours############################")
 ${check2}
 ${check21}
 ${check22}
@@ -706,11 +722,11 @@ ${check25}
 ${check26}
 ${line}
 
-############################检查定时文件的完整性############################
+$(t "############################检查定时文件的完整性############################" "############################Check crontab file integrity############################")
 ${check10}
 ${line}
 
-############################查看系统命令是否被替换############################
+$(t "############################查看系统命令是否被替换############################" "############################Check whether system commands were replaced############################")
 ${check12}
 ${line}
 EOF
@@ -746,5 +762,5 @@ getchage_file_24h
 #执行检查并保存检查结果
 check > $RESULTFILE
 
-echo "检查结果：$RESULTFILE"
+echo "$(t "检查结果：$RESULTFILE" "Check results: $RESULTFILE")"
 #echo -e "`date "+%Y-%m-%d %H:%M:%S"` 云服务器平台巡检报告"  | mail -a $RESULTFILE -s "云服务器巡检报告" sityliu@163.com
