@@ -1,3 +1,5 @@
+简体中文 | [English](README_EN.md)
+
 ## 📁 项目介绍
 
 > auto_scripts_tools 是一款应用脚本，在这有很多关于 Linux、Python 等常用的一键脚本，对于经常繁琐的搭建和重复配置可以直接使用这里的脚本来完成！
@@ -37,7 +39,7 @@ Linux_auto_scripts 中包含： **Linux 系统初始化脚本、Linux 软件一�
 - fishros_mod：鱼香 ros 一键安装脚本中所提取的一键安装 docker ros
 - rosdistro： 换源，在国内环境内可以使用 rosdistro (rosdep update)
 - docker ros： 安装 docker ros 版，并且可以初始化 docker ros
-- install ros: 一键安装 ros，支持安装 ROS1 kinetic/melodic/noetic，ROS2 foxy/galactic/humble 版本
+- install ros: 一键安装 ros，支持安装 ROS1 kinetic/melodic/noetic，ROS2 foxy/galactic/humble/jazzy 版本
 - env init: ros 依赖环境初始化和常用依赖功能包安装
 
 #### 6、数据库相关(Mysql)：
@@ -162,6 +164,8 @@ sudo ./linux_init_script.sh user password
 2、更改`default_username=toluckykoi`为自己的用户名，和更改`default_password="toluckykoi.123qwe"`为自己的密码
 
 3、:wq 保存退出
+
+通过 `main.sh` 运行时（系统管理工具 -> 一键系统初始化，或服务器专栏 -> 宝塔面板 + Docker 系统初始化），脚本启动前会询问是否自定义用户名/密码，直接回车则使用上面的默认账号密码。
 
 
 
